@@ -1,18 +1,86 @@
 #include "CoreMinimal.h"
 #include "Misc/AutomationTest.h"
 
+#include "TLWCore/TLWCombatState.h"
+#include "TLWRules/TLWAttackResolver.h"
+#include "TLWTestFixtures.h"
+
 #if WITH_DEV_AUTOMATION_TESTS
 
 /**
- * 验收标准 1：攻击按 左→中→右 结算，阵亡牌立即离场且不再攻击（第 4 节第 4 步）。
- * TODO(第 1 天): 构造 3 路对位各有一张牌，让中间一路的进攻方阵亡，断言它不再攻击右侧，
- *                并断言结算记录的顺序是 Left → Middle → Right。
+ * 验收标准 1：攻击按 左→中→右 结算；阵亡牌立即离场，且不再参与之后的攻击（第 4 节第 4 步）。
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FTLWSpec_01_AttackOrder, "ThreeLaneWager.Day1.01_AttackOrder", EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
 
 bool FTLWSpec_01_AttackOrder::RunTest(const FString& Parameters)
 {
-	AddInfo(TEXT("骨架：等待第 1 天规则核心实现"));
+	using namespace TLW;
+
+	FCombatState State;
+	State.InitializeMatch(0, TArray<FCardDefinition>(), Rules::PlayerMaxEnergy, TArray<FCardDefinition>(), 3, 1);
+	State.SetPhase(EMatchPhase::AttackPhase);
+
+	Test::PlaceCard(State, EFaction::Player, ELane::Left, Test::MakeCard(TEXT("P_Left"), 1, 2, 2));
+	Test::PlaceCard(State, EFaction::Player, ELane::Middle, Test::MakeCard(TEXT("P_Mid"), 1, 2, 2));
+	Test::PlaceCard(State, EFaction::Player, ELane::Right, Test::MakeCard(TEXT("P_Right"), 1, 2, 2));
+	Test::PlaceCard(State, EFaction::Opponent, ELane::Middle, Test::MakeCard(TEXT("O_Mid"), 1, 1, 1));
+	Test::PlaceCard(State, EFaction::Opponent, ELane::Right, Test::MakeCard(TEXT("O_Right"), 1, 2, 3));
+
+	const FAttackPhaseResult Phase = FAttackResolver::ResolveAttackPhase(State, EFaction::Player);
+
+	TestEqual(TEXT("三路各结算一次"), Phase.Steps.Num(), 3);
+	if (Phase.Steps.Num() < 3)
+	{
+		AddError(TEXT("攻击阶段没有按 左→中→右 结算出三条记录，后续断言跳过"));
+		return false;
+	}
+	TestTrue(TEXT("第一刀是左路"), Phase.Steps[0].Lane == ELane::Left);
+	TestTrue(TEXT("第二刀是中路"), Phase.Steps[1].Lane == ELane::Middle);
+	TestTrue(TEXT("第三刀是右路"), Phase.Steps[2].Lane == ELane::Right);
+
+	TestEqual(TEXT("左路对位为空：全额 2 格推秤"), Phase.Steps[0].ScalePush, 2);
+	TestTrue(TEXT("中路打死对位"), Phase.Steps[1].bVictimDied);
+	TestEqual(TEXT("中路溢出 1 格推秤"), Phase.Steps[1].ScalePush, 1);
+	TestTrue(TEXT("阵亡牌立即离场，不等 Cleanup"), State.GetBoard().GetCard(EFaction::Opponent, ELane::Middle) == nullptr);
+	TestEqual(TEXT("右路 2 攻打 3 血无溢出"), Phase.Steps[2].ScalePush, 0);
+	TestFalse(TEXT("右路对位未被击杀"), Phase.Steps[2].bVictimDied);
+
+	TestEqual(TEXT("本阶段累计推秤 = 2 + 1"), Phase.TotalScalePush, 3);
+	TestEqual(TEXT("刻度值 = 3"), State.GetScale().GetValue(), 3);
+
+	// 阵亡的牌不会在自己之后的攻击阶段出现
+	const int32 DeadInstanceId = Phase.Steps[1].VictimInstanceId;
+	const FAttackPhaseResult OpponentPhase = FAttackResolver::ResolveAttackPhase(State, EFaction::Opponent);
+	TestEqual(TEXT("对手只剩右路一张能攻击"), OpponentPhase.Steps.Num(), 1);
+	bool bDeadAttacked = false;
+	for (const FAttackStep& Step : OpponentPhase.Steps)
+	{
+		if (Step.AttackerInstanceId == DeadInstanceId)
+		{
+			bDeadAttacked = true;
+		}
+	}
+	TestFalse(TEXT("已阵亡的牌不再攻击"), bDeadAttacked);
+
+	// 刻度到端值立即结束本场，剩余路不再结算
+	FCombatState ClampState;
+	ClampState.InitializeMatch(Rules::ScaleMax - 1, TArray<FCardDefinition>(), Rules::PlayerMaxEnergy, TArray<FCardDefinition>(), 3, 1);
+	ClampState.SetPhase(EMatchPhase::AttackPhase);
+	Test::PlaceCard(ClampState, EFaction::Player, ELane::Left, Test::MakeCard(TEXT("Big1"), 1, 3, 3));
+	Test::PlaceCard(ClampState, EFaction::Player, ELane::Middle, Test::MakeCard(TEXT("Big2"), 1, 3, 3));
+	Test::PlaceCard(ClampState, EFaction::Player, ELane::Right, Test::MakeCard(TEXT("Big3"), 1, 3, 3));
+
+	const FAttackPhaseResult Clamped = FAttackResolver::ResolveAttackPhase(ClampState, EFaction::Player);
+	TestEqual(TEXT("+9 推 3 → 只结算 1 路即到 +10"), Clamped.Steps.Num(), 1);
+	if (Clamped.Steps.Num() < 1)
+	{
+		AddError(TEXT("端值截断的那一路没有结算记录"));
+		return false;
+	}
+	TestEqual(TEXT("刻度停在 +10"), ClampState.GetScale().GetValue(), Rules::ScaleMax);
+	TestTrue(TEXT("立即判玩家胜"), ClampState.GetResult() == EMatchResult::PlayerWon);
+	TestTrue(TEXT("阶段进入 Finished"), ClampState.GetPhase() == EMatchPhase::Finished);
+
 	return true;
 }
 

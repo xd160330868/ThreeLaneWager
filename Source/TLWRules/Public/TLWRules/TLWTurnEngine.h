@@ -18,6 +18,9 @@ namespace TLW
 	public:
 		FTurnEngine(FCombatState& InState, IOpponentRuleHook* InRuleHook);
 
+		/** 人格钩子由上层（FMatch / 内容层）装配，引擎只调用不自造 */
+		void SetRuleHook(IOpponentRuleHook* InRuleHook);
+
 		/** 开局：起手手牌、能量、阶段置为 TurnStart */
 		void StartMatch();
 
@@ -36,7 +39,7 @@ namespace TLW
 		bool IsMatchFinished() const;
 
 	private:
-		void BeginTurnFor(EFaction Side);
+		void BeginTurnFor(EFaction Side, bool bDrawCard = true);
 		/** 回合开始类效果（第 4 节第 1 步）：遍历己方场上带 ETriggerKind 的牌逐个触发 */
 		void TriggerTurnStartEffects(EFaction Side);
 		FAttackPhaseResult PerformAttackPhase(EFaction Side);

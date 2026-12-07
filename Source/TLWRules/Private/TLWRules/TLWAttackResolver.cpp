@@ -1,12 +1,88 @@
 #include "TLWRules/TLWAttackResolver.h"
-#include "TLWRules/TLWOpponentRuleHooks.h"
+
 #include "TLWCore/TLWCombatState.h"
+#include "TLWRules/TLWDamageResolver.h"
+#include "TLWRules/TLWMatchOutcome.h"
+#include "TLWRules/TLWOpponentRuleHooks.h"
 
 namespace TLW
 {
 	FAttackPhaseResult FAttackResolver::ResolveAttackPhase(FCombatState& State, EFaction AttackerSide, const IOpponentRuleHook* RuleHook)
 	{
-		// TODO(第 1 天): 按 CollectInAttackOrder 顺序逐路结算，遇胜负立即 break
-		return FAttackPhaseResult();
+		FAttackPhaseResult Result;
+		if (State.GetResult() != EMatchResult::InProgress)
+		{
+			return Result;
+		}
+
+		FBoard& Board = State.GetBoard();
+		const EFaction DefenderSide = OppositeFaction(AttackerSide);
+
+		TArray<FCardInstance*> Attackers;
+		Board.CollectInAttackOrder(AttackerSide, Attackers);
+
+		for (FCardInstance* Attacker : Attackers)
+		{
+			if (Attacker == nullptr || !Attacker->IsAlive())
+			{
+				continue;
+			}
+
+			// 非冲锋牌进场当回合不能攻击（第 4 节：冲锋）
+			if (Attacker->bSummoningSick)
+			{
+				continue;
+			}
+
+			FAttackStep Step;
+			Step.Lane = Attacker->Lane;
+			Step.AttackerInstanceId = Attacker->InstanceId;
+			Attacker->bHasAttackedThisTurn = true;
+
+			int32 ScalePushAmount = 0;
+			FCardInstance* Defender = Board.GetCard(DefenderSide, Step.Lane);
+
+			if (Defender != nullptr && Defender->IsAlive())
+			{
+				Step.VictimInstanceId = Defender->InstanceId;
+				const FDamageResult Damage = FDamageResolver::ApplyToCard(*Defender, Attacker->Attack);
+				Step.bVictimDied = Damage.bLethal;
+
+				if (Damage.bLethal)
+				{
+					// 立即离场，不等 Cleanup：本阶段后续结算不再看见它
+					Board.Remove(DefenderSide, Step.Lane);
+				}
+
+				// 对位有牌时只有溢出部分推动刻度
+				ScalePushAmount = Damage.Overflow;
+			}
+			else
+			{
+				// 对位为空：全额推动。人格的【抽成】只在这里生效（第 6.3 节）
+				ScalePushAmount = Attacker->Attack;
+				if (RuleHook != nullptr)
+				{
+					ScalePushAmount = RuleHook->ModifyEmptyLaneScalePush(State, AttackerSide, ScalePushAmount);
+				}
+			}
+
+			if (ScalePushAmount > 0)
+			{
+				Step.ScalePush = State.GetScale().Push(AttackerSide, ScalePushAmount);
+				Result.TotalScalePush += Step.ScalePush;
+			}
+
+			Result.Steps.Add(Step);
+
+			// 刻度到端值立即结束本场，剩余攻击不再进行
+			if (FMatchOutcome::ApplyIfDecided(State))
+			{
+				break;
+			}
+		}
+
+		Result.Result = State.GetResult();
+		return Result;
 	}
 }

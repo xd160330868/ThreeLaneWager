@@ -23,7 +23,12 @@ namespace TLW
 		 * Profile 提供开秤值、能量、专属规则；Library 提供牌定义；
 		 * PlayerDeckCardIds 是玩家这一场的牌组（跨场继承后可能已成长，第 8 节）。
 		 */
-		bool Setup(const struct FOpponentProfile& Profile, const FCardLibrary& InLibrary, const TArray<FName>& PlayerDeckCardIds, int32 Seed);
+		bool Setup(
+			const struct FOpponentProfile& Profile,
+			const FCardLibrary& InLibrary,
+			const TArray<FName>& PlayerDeckCardIds,
+			int32 Seed,
+			TUniquePtr<class IOpponentRuleHook> InRuleHook = nullptr);
 
 		FCombatState& GetState();
 		const FCombatState& GetState() const;

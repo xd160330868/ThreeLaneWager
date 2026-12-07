@@ -1,4 +1,4 @@
-#include "TLWTests/TLWTestCardLibrary.h"
+#include "TLWTestCardLibrary.h"
 
 namespace TLW
 {
@@ -6,24 +6,28 @@ namespace TLW
 	{
 		const FCardDefinition* FInMemoryCardLibrary::FindCard(FName CardId) const
 		{
-			// TODO(第 1 天)
-			return nullptr;
+			return Cards.Find(CardId);
 		}
 
 		bool FInMemoryCardLibrary::FindOpponentProfile(FName ProfileId, FOpponentProfile& OutProfile) const
 		{
-			// TODO(第 2 天)
-			return false;
+			const FOpponentProfile* Found = OpponentProfiles.Find(ProfileId);
+			if (Found == nullptr)
+			{
+				return false;
+			}
+			OutProfile = *Found;
+			return true;
 		}
 
 		void FInMemoryCardLibrary::GetRewardPool(TArray<FName>& OutCardIds) const
 		{
-			// TODO(第 2 天)
+			OutCardIds = RewardPool;
 		}
 
 		void FInMemoryCardLibrary::GetOpponentOrder(TArray<FName>& OutProfileIds) const
 		{
-			// TODO(第 2 天)
+			OutProfileIds = OpponentOrder;
 		}
 	}
 }
