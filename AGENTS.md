@@ -10,6 +10,11 @@
 - 卡牌、人格、奖励池全部 DataTable 驱动：新增卡牌只加一行，不改代码。
 - **不引入任何第三方插件依赖**（PaperZD / Wwise 等一律不用）——验收方要能干净克隆后直接编译打包。
 
+## 工程结构
+
+- 分层与文件索引以 [docs/01_模块拆解.md](docs/01_模块拆解.md) 为准：`Rules/`（纯 C++，Framework → Model → Engine → Opponent/Ai/Run）→ `Data/`（DataTable 行）→ `Game/`（UE 装配）。
+- 规则层任何文件都不得 include `*.generated.h`、`Blueprint/`、`Components/`、`UMG`；需要反射的只有 `Data/`。
+
 ## 验收
 
 - 设计文档第 11 节的 12 条验收标准，每条都要有对应测试；提交前跑通。
