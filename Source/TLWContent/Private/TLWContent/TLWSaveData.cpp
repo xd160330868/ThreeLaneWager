@@ -4,8 +4,22 @@ namespace TLW
 {
 	bool FRunSaveData::Serialize(FArchive& Ar)
 	{
-		// TODO(第 4 天): 逐字段 << 进出；写入后读回必须等价（第 11 节第 11 条）
-		return false;
+		Ar << SaveVersion;
+
+		if (Ar.IsLoading() && !IsCompatible())
+		{
+			return false;
+		}
+
+		Ar << Seed;
+		Ar << MatchIndex;
+		Ar << LampsRemaining;
+		Ar << TotalTurns;
+		Ar << ElapsedSeconds;
+		Ar << bCleared;
+		Ar << PlayerDeck;
+		Ar << TakenRewards;
+		return true;
 	}
 
 	bool FRunSaveData::IsCompatible() const

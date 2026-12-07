@@ -1,4 +1,5 @@
 #include "TLWContent/TLWOpponentRules.h"
+
 #include "TLWCore/TLWCombatState.h"
 
 namespace TLW
@@ -12,7 +13,38 @@ namespace TLW
 
 	void FPickaxeRule::OnOpponentTurnEnd(FCombatState& State, int32 OpponentTurnCount)
 	{
-		// TODO(第 2 天): 偶数回合触发，目标按 GetPowerScore 取最大、并列取最左
+		if (OpponentTurnCount <= 0 || (OpponentTurnCount % 2) != 0)
+		{
+			return;
+		}
+
+		FBoard& Board = State.GetBoard();
+		ELane BestLane = ELane::Left;
+		int32 BestScore = 0;
+		bool bFound = false;
+
+		for (int32 LaneIndex = 0; LaneIndex < Rules::LaneCount; ++LaneIndex)
+		{
+			const ELane Lane = static_cast<ELane>(LaneIndex);
+			const FCardInstance* Card = Board.GetCard(EFaction::Player, Lane);
+			if (Card == nullptr || !Card->IsAlive())
+			{
+				continue;
+			}
+
+			const int32 Score = Card->GetPowerScore();
+			if (!bFound || Score > BestScore)
+			{
+				BestScore = Score;
+				BestLane = Lane;
+				bFound = true;
+			}
+		}
+
+		if (bFound)
+		{
+			Board.Remove(EFaction::Player, BestLane);
+		}
 	}
 
 	EOpponentRule FCutRule::GetRuleId() const { return EOpponentRule::Cut; }
@@ -24,13 +56,24 @@ namespace TLW
 
 	int32 FCutRule::ModifyEmptyLaneScalePush(const FCombatState& State, EFaction Attacker, int32 BasePush) const
 	{
-		// TODO(第 2 天): 仅对玩家（Attacker == Player）的空路推动 ×2
-		return BasePush;
+		if (Attacker != EFaction::Player || BasePush <= 0)
+		{
+			return BasePush;
+		}
+		return BasePush * 2;
 	}
 
 	TUniquePtr<IOpponentRuleHook> CreateOpponentRuleHook(EOpponentRule Rule)
 	{
-		// TODO(第 2 天): 按 Rule 返回对应钩子
-		return nullptr;
+		switch (Rule)
+		{
+		case EOpponentRule::Pickaxe:
+			return MakeUnique<FPickaxeRule>();
+		case EOpponentRule::Cut:
+			return MakeUnique<FCutRule>();
+		case EOpponentRule::None:
+		default:
+			return nullptr;
+		}
 	}
 }

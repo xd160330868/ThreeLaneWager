@@ -1,17 +1,56 @@
 #include "TLWContent/TLWAiPolicy.h"
-#include "TLWContent/TLWAiEvaluator.h"
+
 #include "TLWCore/TLWCombatState.h"
+#include "TLWRules/TLWTurnEngine.h"
+#include "TLWContent/TLWAiEvaluator.h"
 
 namespace TLW
 {
 	bool FAiPolicy::ChoosePlay(const FCombatState& State, EFaction AiSide, const FAiWeights& Weights, FPlayRequest& OutRequest)
 	{
-		// TODO(第 2 天)
-		return false;
+		TArray<FAiCandidate> Candidates = FAiEvaluator::EnumerateCandidates(State, AiSide);
+		if (Candidates.Num() == 0)
+		{
+			return false;
+		}
+
+		int32 BestIndex = 0;
+		float BestScore = 0.0f;
+		for (int32 Index = 0; Index < Candidates.Num(); ++Index)
+		{
+			Candidates[Index].Score = FAiEvaluator::ScoreCandidate(Candidates[Index], Weights);
+			if (Index == 0 || Candidates[Index].Score > BestScore)
+			{
+				BestScore = Candidates[Index].Score;
+				BestIndex = Index;
+			}
+		}
+
+		// 枚举顺序 = 手牌下标 × 左→中→右，严格大于才替换 → 并列时结果确定（第 11 节第 9 条）
+		OutRequest = Candidates[BestIndex].Request;
+		return true;
 	}
 
 	void FAiPolicy::PlanTurn(const FCombatState& State, EFaction AiSide, const FAiWeights& Weights, TArray<FPlayRequest>& OutPlays)
 	{
-		// TODO(第 2 天)
+		OutPlays.Reset();
+
+		// 在副本上按真实出牌逻辑推演，避免把规则抄第二份
+		FCombatState Simulation = State;
+		FTurnEngine Engine(Simulation, nullptr);
+
+		for (int32 Step = 0; Step < Rules::HandLimit; ++Step)
+		{
+			FPlayRequest Play;
+			if (!ChoosePlay(Simulation, AiSide, Weights, Play))
+			{
+				break;
+			}
+			if (Engine.TryPlayCard(AiSide, Play) != EPlayRejection::None)
+			{
+				break;
+			}
+			OutPlays.Add(Play);
+		}
 	}
 }

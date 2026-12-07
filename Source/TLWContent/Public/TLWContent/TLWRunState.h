@@ -12,7 +12,8 @@ namespace TLW
 	class TLWCONTENT_API FRunState
 	{
 	public:
-		void StartNewRun(int32 InSeed);
+		/** 开新一轮：第 1 场、初始牌组、3 盏灯（第 8 节：重开从原始状态开始） */
+		void StartNewRun(int32 InSeed, const TArray<FName>& StarterDeckCardIds);
 
 		int32 GetSeed() const;
 		int32 GetMatchIndex() const;         // 0..TotalMatches-1
