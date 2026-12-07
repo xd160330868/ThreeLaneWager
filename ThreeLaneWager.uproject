@@ -5,7 +5,32 @@
 	"Description": "",
 	"Modules": [
 		{
-			"Name": "ThreeLaneWager",
+			"Name": "TLWGame",
+			"Type": "Runtime",
+			"LoadingPhase": "Default"
+		},
+		{
+			"Name": "TLWCore",
+			"Type": "Runtime",
+			"LoadingPhase": "Default"
+		},
+		{
+			"Name": "TLWRules",
+			"Type": "Runtime",
+			"LoadingPhase": "Default"
+		},
+		{
+			"Name": "TLWContent",
+			"Type": "Runtime",
+			"LoadingPhase": "Default"
+		},
+		{
+			"Name": "TLWData",
+			"Type": "Runtime",
+			"LoadingPhase": "Default"
+		},
+		{
+			"Name": "TLWTests",
 			"Type": "Runtime",
 			"LoadingPhase": "Default"
 		}

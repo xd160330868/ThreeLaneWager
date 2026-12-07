@@ -12,8 +12,10 @@
 
 ## 工程结构
 
-- 分层与文件索引以 [docs/01_模块拆解.md](docs/01_模块拆解.md) 为准：`Rules/`（纯 C++，Framework → Model → Engine → Opponent/Ai/Run）→ `Data/`（DataTable 行）→ `Game/`（UE 装配）。
-- 规则层任何文件都不得 include `*.generated.h`、`Blueprint/`、`Components/`、`UMG`；需要反射的只有 `Data/`。
+- 代码按功能拆成 6 个 UE 模块，详见 [docs/01_模块拆解.md](docs/01_模块拆解.md)：`TLWCore`（类型/状态/数据契约）← `TLWRules`（结算引擎）← `TLWContent`（人格·AI·轮回·奖励）← `TLWData`（DataTable 行）；`TLWGame` 是主游戏模块（装配），`TLWTests` 是自动化测试模块。
+- 依赖只能单向，写在各自的 `*.Build.cs` 里；不得为了图方便在 Build.cs 里加反向依赖。
+- 跨模块只能 include 对方的 `Public/` 头，用 `TLW<模块>/<头文件>.h` 前缀；跨模块类型/函数必须带导出宏 `TLW<模块>_API`。
+- 规则侧（`TLWCore`/`TLWRules`）任何文件都不得 include `*.generated.h`、`Blueprint/`、`Components/`、`UMG`；需要反射的只有 `TLWData`。
 
 ## 验收
 

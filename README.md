@@ -17,7 +17,7 @@ UE5 卡牌对决小游戏（岗位测试 · 题 01 双人对抗桌游）。
 ## 目录约定
 
 工程根就是本仓库根：`Source/`、`Config/`、`Content/`、`ThreeLaneWager.uproject`。
-工程骨架已按 UE 5.8 的 C++ 空模板生成；`Source/ThreeLaneWager/` 下 `Rules/` 为纯 C++ 规则层、`Data/` 为数据表行、`Game/` 为 UE 装配层、`Tests/` 为自动化测试。
+工程按功能拆成 6 个 UE 模块（`TLWCore` / `TLWRules` / `TLWContent` / `TLWData` / `TLWGame` / `TLWTests`），依赖单向、编译期强制；模块划分与文件索引见 [docs/01_模块拆解.md](docs/01_模块拆解.md)。
 
 ## 构建
 

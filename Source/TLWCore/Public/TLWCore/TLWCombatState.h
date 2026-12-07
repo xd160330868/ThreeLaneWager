@@ -1,0 +1,58 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "TLWCore/TLWRulesTypes.h"
+#include "TLWCore/TLWBoard.h"
+#include "TLWCore/TLWFactionState.h"
+#include "TLWCore/TLWScale.h"
+
+namespace TLW
+{
+	/**
+	 * 一整场对局的全部可变状态：牌桌 + 刻度秤 + 双方资源 + 阶段 + 对手回合计数。
+	 * 结算逻辑全在 Rules/Engine，本类只存状态、不做判断。
+	 */
+	class TLWCORE_API FCombatState
+	{
+	public:
+		/** 开秤偏移、双方能量上限由人格决定（第 3 节表） */
+		void InitializeMatch(int32 OpeningScale, int32 InPlayerMaxEnergy, int32 InOpponentMaxEnergy, int32 InSeed);
+
+		FBoard& GetBoard();
+		const FBoard& GetBoard() const;
+		FScale& GetScale();
+		const FScale& GetScale() const;
+		FFactionState& GetFaction(EFaction Side);
+		const FFactionState& GetFaction(EFaction Side) const;
+		EFaction GetSideToAct() const;
+		void SetSideToAct(EFaction InSide);
+
+		EMatchPhase GetPhase() const;
+		void SetPhase(EMatchPhase InPhase);
+		EMatchResult GetResult() const;
+		void SetResult(EMatchResult InResult);
+
+		int32 GetTurnNumber() const;
+		/** 对手回合计数（从 1 开始），【镐头】按偶数判定（第 6.2 节） */
+		int32 GetOpponentTurnCount() const;
+		void IncrementOpponentTurnCount();
+
+		EOpponentRule GetOpponentRule() const;
+		void SetOpponentRule(EOpponentRule InRule);
+		int32 GetSeed() const;
+
+		void Reset();
+
+	private:
+		FBoard Board;
+		FScale Scale;
+		FFactionState Factions[2];
+		EMatchPhase Phase = EMatchPhase::NotStarted;
+		EMatchResult Result = EMatchResult::InProgress;
+		EFaction SideToAct = EFaction::Player;
+		int32 TurnNumber = 0;
+		int32 OpponentTurnCount = 0;
+		EOpponentRule OpponentRule = EOpponentRule::None;
+		int32 Seed = 0;
+	};
+}

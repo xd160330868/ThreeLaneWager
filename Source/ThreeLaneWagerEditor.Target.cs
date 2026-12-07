@@ -5,11 +5,11 @@ using System.Collections.Generic;
 
 public class ThreeLaneWagerEditorTarget : TargetRules
 {
-	public ThreeLaneWagerEditorTarget( TargetInfo Target) : base(Target)
+	public ThreeLaneWagerEditorTarget(TargetInfo Target) : base(Target)
 	{
 		Type = TargetType.Editor;
 		DefaultBuildSettings = BuildSettingsVersion.V7;
 		IncludeOrderVersion = EngineIncludeOrderVersion.Unreal5_8;
-		ExtraModuleNames.Add("ThreeLaneWager");
+		ExtraModuleNames.AddRange(new string[] { "TLWGame", "TLWCore", "TLWRules", "TLWContent", "TLWData", "TLWTests" });
 	}
 }
