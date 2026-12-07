@@ -14,7 +14,10 @@ namespace TLW
 	class TLWCORE_API FDeck
 	{
 	public:
-		void Initialize(const TArray<FCardDefinition>& Definitions, int32 Seed);
+		/** 牌主，抽出来的卡自动归属该方（手牌 / 场上的 FXxx 都带 Owner） */
+		EFaction OwnerSide = EFaction::Player;
+
+		void Initialize(const TArray<FCardDefinition>& Definitions, int32 InSeed);
 
 		int32 NumDrawPile() const;
 		int32 NumDiscardPile() const;
@@ -35,6 +38,7 @@ namespace TLW
 	private:
 		/** 抽牌堆空时把弃牌堆洗回抽牌堆 */
 		bool ReshuffleDiscardIntoDrawPile();
+		static void ShuffleInPlace(TArray<FCardDefinition>& Pile, FRandomStream& Stream);
 
 		TArray<FCardDefinition> DrawPile;
 		TArray<FCardDefinition> DiscardPile;

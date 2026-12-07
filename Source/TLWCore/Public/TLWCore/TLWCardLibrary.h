@@ -13,7 +13,8 @@ namespace TLW
 	class TLWCORE_API FCardLibrary
 	{
 	public:
-		virtual ~FCardLibrary() = default;
+		/** 析构必须导出：跨模块 delete 派生对象要靠它（inline = default 不会导出 vtable） */
+		virtual ~FCardLibrary();
 
 		virtual const FCardDefinition* FindCard(FName CardId) const = 0;
 		virtual bool FindOpponentProfile(FName ProfileId, FOpponentProfile& OutProfile) const = 0;

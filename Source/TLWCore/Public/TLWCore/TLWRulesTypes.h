@@ -97,6 +97,12 @@ namespace TLW
 		MatchFinished
 	};
 
+	/** 对位阵营：玩家的对面是对手，反之亦然。 */
+	inline EFaction OppositeFaction(EFaction Side)
+	{
+		return (Side == EFaction::Player) ? EFaction::Opponent : EFaction::Player;
+	}
+
 	/** 一次出牌请求：手牌下标 + 目标路（生物=落点路，法术=目标路）。 */
 	struct FPlayRequest
 	{

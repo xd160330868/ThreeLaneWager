@@ -4,53 +4,84 @@ namespace TLW
 {
 	FBoard::FBoard()
 	{
-		// TODO(第 1 天): Slots 定长 LaneCount * 2
+		Slots.SetNum(Rules::LaneCount * 2);
 	}
 
 	int32 FBoard::ToIndex(EFaction Side, ELane Lane) const
 	{
-		// TODO(第 1 天)
-		return INDEX_NONE;
+		const int32 SideIndex = (Side == EFaction::Player) ? 0 : 1;
+		return SideIndex * Rules::LaneCount + static_cast<int32>(Lane);
 	}
 
 	bool FBoard::IsOccupied(EFaction Side, ELane Lane) const
 	{
-		return false;
+		return Slots[ToIndex(Side, Lane)].IsSet();
 	}
 
 	FCardInstance* FBoard::GetCard(EFaction Side, ELane Lane)
 	{
-		return nullptr;
+		TOptional<FCardInstance>& Slot = Slots[ToIndex(Side, Lane)];
+		return Slot.IsSet() ? &Slot.GetValue() : nullptr;
 	}
 
 	const FCardInstance* FBoard::GetCard(EFaction Side, ELane Lane) const
 	{
-		return nullptr;
+		const TOptional<FCardInstance>& Slot = Slots[ToIndex(Side, Lane)];
+		return Slot.IsSet() ? &Slot.GetValue() : nullptr;
 	}
 
 	bool FBoard::Place(EFaction Side, ELane Lane, const FCardInstance& Card)
 	{
-		// TODO(第 1 天)
-		return false;
+		TOptional<FCardInstance>& Slot = Slots[ToIndex(Side, Lane)];
+		if (Slot.IsSet())
+		{
+			return false;
+		}
+
+		FCardInstance Placed = Card;
+		Placed.Owner = Side;
+		Placed.Lane = Lane;
+		Slot = Placed;
+		return true;
 	}
 
 	void FBoard::Remove(EFaction Side, ELane Lane)
 	{
-		// TODO(第 1 天)
+		Slots[ToIndex(Side, Lane)].Reset();
 	}
 
 	bool FBoard::HasAnyCard(EFaction Side) const
 	{
+		for (int32 LaneIndex = 0; LaneIndex < Rules::LaneCount; ++LaneIndex)
+		{
+			const FCardInstance* Card = GetCard(Side, static_cast<ELane>(LaneIndex));
+			if (Card != nullptr && Card->IsAlive())
+			{
+				return true;
+			}
+		}
 		return false;
 	}
 
 	void FBoard::CollectInAttackOrder(EFaction Side, TArray<FCardInstance*>& OutCards)
 	{
-		// TODO(第 1 天): 按 ELane 枚举顺序（左→中→右）追加存活卡
+		OutCards.Reset();
+		// ELane 的枚举顺序就是攻击顺序：左 → 中 → 右（第 4 节第 4 步）
+		for (int32 LaneIndex = 0; LaneIndex < Rules::LaneCount; ++LaneIndex)
+		{
+			FCardInstance* Card = GetCard(Side, static_cast<ELane>(LaneIndex));
+			if (Card != nullptr && Card->IsAlive())
+			{
+				OutCards.Add(Card);
+			}
+		}
 	}
 
 	void FBoard::Reset()
 	{
-		// TODO(第 1 天)
+		for (TOptional<FCardInstance>& Slot : Slots)
+		{
+			Slot.Reset();
+		}
 	}
 }

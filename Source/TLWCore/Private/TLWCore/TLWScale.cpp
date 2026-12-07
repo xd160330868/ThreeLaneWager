@@ -3,42 +3,48 @@
 namespace TLW
 {
 	FScale::FScale(int32 InInitialValue)
+		: Value(ClampValue(InInitialValue))
 	{
-		// TODO(第 1 天): Value = ClampValue(InInitialValue)
 	}
 
 	int32 FScale::GetValue() const
 	{
-		// TODO(第 1 天)
-		return 0;
+		return Value;
 	}
 
 	void FScale::SetValue(int32 InValue)
 	{
-		// TODO(第 1 天)
+		Value = ClampValue(InValue);
 	}
 
 	int32 FScale::Push(EFaction Pusher, int32 Amount)
 	{
-		// TODO(第 1 天): 玩家 +Amount，对手 −Amount，返回实际生效量且不越界
-		return 0;
+		const int32 SignedAmount = (Pusher == EFaction::Player) ? Amount : -Amount;
+		const int32 Before = Value;
+		Value = ClampValue(Value + SignedAmount);
+		return FMath::Abs(Value - Before);
 	}
 
 	bool FScale::IsDecided() const
 	{
-		// TODO(第 1 天): |Value| == ScaleMax
-		return false;
+		return GetWinner() != EMatchResult::InProgress;
 	}
 
 	EMatchResult FScale::GetWinner() const
 	{
-		// TODO(第 1 天)
+		if (Value >= Rules::ScaleMax)
+		{
+			return EMatchResult::PlayerWon;
+		}
+		if (Value <= Rules::ScaleMin)
+		{
+			return EMatchResult::OpponentWon;
+		}
 		return EMatchResult::InProgress;
 	}
 
 	int32 FScale::ClampValue(int32 InValue)
 	{
-		// TODO(第 1 天): 夹到 [ScaleMin, ScaleMax]
-		return 0;
+		return FMath::Clamp(InValue, Rules::ScaleMin, Rules::ScaleMax);
 	}
 }

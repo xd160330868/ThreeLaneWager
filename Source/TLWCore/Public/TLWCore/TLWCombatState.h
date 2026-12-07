@@ -15,8 +15,17 @@ namespace TLW
 	class TLWCORE_API FCombatState
 	{
 	public:
-		/** 开秤偏移、双方能量上限由人格决定（第 3 节表） */
-		void InitializeMatch(int32 OpeningScale, int32 InPlayerMaxEnergy, int32 InOpponentMaxEnergy, int32 InSeed);
+		/**
+		 * 建立一场对局：开秤偏移与双方能量上限由人格决定（第 3 节表），
+		 * 牌组各自洗牌（同种子同顺序，第 11 节第 9 条）。
+		 */
+		void InitializeMatch(
+			int32 OpeningScale,
+			const TArray<FCardDefinition>& PlayerDeck,
+			int32 InPlayerMaxEnergy,
+			const TArray<FCardDefinition>& OpponentDeck,
+			int32 InOpponentMaxEnergy,
+			int32 InSeed);
 
 		FBoard& GetBoard();
 		const FBoard& GetBoard() const;
@@ -33,6 +42,7 @@ namespace TLW
 		void SetResult(EMatchResult InResult);
 
 		int32 GetTurnNumber() const;
+		void IncrementTurnNumber();
 		/** 对手回合计数（从 1 开始），【镐头】按偶数判定（第 6.2 节） */
 		int32 GetOpponentTurnCount() const;
 		void IncrementOpponentTurnCount();

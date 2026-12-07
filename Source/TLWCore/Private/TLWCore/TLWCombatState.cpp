@@ -2,9 +2,26 @@
 
 namespace TLW
 {
-	void FCombatState::InitializeMatch(int32 OpeningScale, int32 InPlayerMaxEnergy, int32 InOpponentMaxEnergy, int32 InSeed)
+	void FCombatState::InitializeMatch(
+		int32 OpeningScale,
+		const TArray<FCardDefinition>& PlayerDeck,
+		int32 InPlayerMaxEnergy,
+		const TArray<FCardDefinition>& OpponentDeck,
+		int32 InOpponentMaxEnergy,
+		int32 InSeed)
 	{
-		// TODO(第 1 天): 重置棋盘、秤设为开秤值、双方资源初始化
+		Board.Reset();
+		Scale.SetValue(OpeningScale);
+
+		Factions[0].Initialize(EFaction::Player, InPlayerMaxEnergy, PlayerDeck, InSeed);
+		Factions[1].Initialize(EFaction::Opponent, InOpponentMaxEnergy, OpponentDeck, InSeed);
+
+		Phase = EMatchPhase::NotStarted;
+		Result = EMatchResult::InProgress;
+		SideToAct = EFaction::Player;
+		TurnNumber = 0;
+		OpponentTurnCount = 0;
+		Seed = InSeed;
 	}
 
 	FBoard& FCombatState::GetBoard() { return Board; }
@@ -29,11 +46,25 @@ namespace TLW
 	EMatchResult FCombatState::GetResult() const { return Result; }
 	void FCombatState::SetResult(EMatchResult InResult) { Result = InResult; }
 	int32 FCombatState::GetTurnNumber() const { return TurnNumber; }
+	void FCombatState::IncrementTurnNumber() { ++TurnNumber; }
 	int32 FCombatState::GetOpponentTurnCount() const { return OpponentTurnCount; }
 	void FCombatState::IncrementOpponentTurnCount() { ++OpponentTurnCount; }
 	EOpponentRule FCombatState::GetOpponentRule() const { return OpponentRule; }
 	void FCombatState::SetOpponentRule(EOpponentRule InRule) { OpponentRule = InRule; }
 	int32 FCombatState::GetSeed() const { return Seed; }
 
-	void FCombatState::Reset() {}
+	void FCombatState::Reset()
+	{
+		Board.Reset();
+		Scale.SetValue(0);
+		Factions[0].Reset();
+		Factions[1].Reset();
+		Phase = EMatchPhase::NotStarted;
+		Result = EMatchResult::InProgress;
+		SideToAct = EFaction::Player;
+		TurnNumber = 0;
+		OpponentTurnCount = 0;
+		OpponentRule = EOpponentRule::None;
+		Seed = 0;
+	}
 }
