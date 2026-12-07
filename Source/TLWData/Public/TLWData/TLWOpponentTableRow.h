@@ -7,18 +7,22 @@
 
 /** 人格数据表行（第 6 节）：DT_Opponents 的行类型。 */
 USTRUCT(BlueprintType)
-struct FTLWOpponentTableRow : public FTableRowBase
+struct TLWDATA_API FTLWOpponentTableRow : public FTableRowBase
 {
 	GENERATED_BODY()
+
+	/** 第几场出场（1 起）；FCardLibraryDataTable 在没显式给顺序时按它排序 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Opponent")
+	int32 MatchOrder = 0;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Opponent")
 	FName ProfileId;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Opponent")
-	FText DisplayName;
+	FString DisplayName;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Opponent")
-	FText RulesText;
+	FString RulesText;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Opponent")
 	int32 OpeningScale = 0;

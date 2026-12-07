@@ -1,0 +1,94 @@
+#include "CoreMinimal.h"
+#include "Misc/AutomationTest.h"
+#include "Engine/DataTable.h"
+
+#include "TLWData/TLWCardLibraryDataTable.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+/**
+ * 三张真实数据表（/Game/Data）的内容校验：由 TLWEditor 的 01_SeedTables 生成，这里只读。
+ * 行数对不上或关键卡被改坏，这条会红。
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FTLWSpec_Data_Assets, "ThreeLaneWager.Data.03_Assets", EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FTLWSpec_Data_Assets::RunTest(const FString& Parameters)
+{
+	using namespace TLW;
+
+	UDataTable* Cards = LoadObject<UDataTable>(nullptr, TEXT("/Game/Data/DT_Cards.DT_Cards"));
+	UDataTable* Opponents = LoadObject<UDataTable>(nullptr, TEXT("/Game/Data/DT_Opponents.DT_Opponents"));
+	UDataTable* Rewards = LoadObject<UDataTable>(nullptr, TEXT("/Game/Data/DT_Rewards.DT_Rewards"));
+	if (!TestNotNull(TEXT("DT_Cards 存在"), Cards) || !TestNotNull(TEXT("DT_Opponents 存在"), Opponents) || !TestNotNull(TEXT("DT_Rewards 存在"), Rewards))
+	{
+		return false;
+	}
+
+	TestEqual(TEXT("卡表 27 行（12 起始 + 6 奖励 + 9 对手牌）"), Cards->GetRowNames().Num(), 27);
+	TestEqual(TEXT("人格表 3 行"), Opponents->GetRowNames().Num(), 3);
+	TestEqual(TEXT("奖励表 6 行"), Rewards->GetRowNames().Num(), 6);
+
+	FCardLibraryDataTable Library;
+	Library.Initialize(Cards, Opponents, Rewards, TArray<FName>());
+	TestEqual(TEXT("库装载 27 张卡"), Library.NumCards(), 27);
+	TestEqual(TEXT("库装载 3 个人格"), Library.NumOpponents(), 3);
+
+	const FCardDefinition* Statue = Library.FindCard(TEXT("Statue"));
+	if (TestNotNull(TEXT("石像查得到"), Statue))
+	{
+		TestEqual(TEXT("石像 3 费"), Statue->Cost, 3);
+		TestEqual(TEXT("石像 1 攻"), Statue->Attack, 1);
+		TestEqual(TEXT("石像 6 血"), Statue->Health, 6);
+		TestEqual(TEXT("石像护盾 2"), Statue->Shield, 2);
+	}
+
+	const FCardDefinition* Gambler = Library.FindCard(TEXT("Gambler"));
+	if (TestNotNull(TEXT("赌棍查得到"), Gambler))
+	{
+		TestTrue(TEXT("赌棍带回合开始触发"), Gambler->Trigger == ETriggerKind::OwnerTurnStart);
+		TestEqual(TEXT("赌棍每回合 +1 攻"), Gambler->TriggerMagnitude, 1);
+	}
+
+	const FCardDefinition* Trap = Library.FindCard(TEXT("Trap"));
+	if (TestNotNull(TEXT("陷阱查得到"), Trap))
+	{
+		TestTrue(TEXT("陷阱是法术"), Trap->Type == ECardType::Spell);
+		TestTrue(TEXT("陷阱效果解析"), Trap->Effect == EEffectKind::DamageEnemyMinion);
+		TestTrue(TEXT("陷阱目标解析"), Trap->TargetKind == ETargetKind::EnemyMinion);
+		TestEqual(TEXT("陷阱 3 点伤害"), Trap->EffectMagnitude, 3);
+	}
+
+	const FCardDefinition* Hound = Library.FindCard(TEXT("Hound"));
+	if (TestNotNull(TEXT("猎犬查得到"), Hound))
+	{
+		TestTrue(TEXT("猎犬冲锋"), Hound->bCharge);
+	}
+
+	FOpponentProfile Butcher;
+	if (TestTrue(TEXT("屠夫查得到"), Library.FindOpponentProfile(TEXT("Butcher"), Butcher)))
+	{
+		TestEqual(TEXT("屠夫开秤 −1"), Butcher.OpeningScale, -1);
+		TestEqual(TEXT("屠夫每回合 4 能量"), Butcher.EnergyPerTurn, 4);
+		TestTrue(TEXT("屠夫规则是镐头"), Butcher.Rule == EOpponentRule::Pickaxe);
+		TestEqual(TEXT("屠夫牌组 12 张"), Butcher.DeckCardIds.Num(), 12);
+		TestEqual(TEXT("屠夫侵略性 0.9"), Butcher.AiWeights.Aggression, 0.9f);
+	}
+
+	TArray<FName> Order;
+	Library.GetOpponentOrder(Order);
+	TestEqual(TEXT("顺序按 MatchOrder 推出 3 场"), Order.Num(), 3);
+	if (Order.Num() == 3)
+	{
+		TestTrue(TEXT("第 1 场账房先生"), Order[0] == TEXT("Accountant"));
+		TestTrue(TEXT("第 2 场屠夫"), Order[1] == TEXT("Butcher"));
+		TestTrue(TEXT("第 3 场庄家"), Order[2] == TEXT("Dealer"));
+	}
+
+	TArray<FName> Pool;
+	Library.GetRewardPool(Pool);
+	TestEqual(TEXT("奖励池 6 张"), Pool.Num(), 6);
+
+	return true;
+}
+
+#endif // WITH_DEV_AUTOMATION_TESTS

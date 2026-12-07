@@ -13,3 +13,7 @@ Build/
 *.user
 .vscode/
 .idea/
+
+# 每个编辑器用户自己的本地数据，不进仓库
+Content/Collections/
+Content/Developers/

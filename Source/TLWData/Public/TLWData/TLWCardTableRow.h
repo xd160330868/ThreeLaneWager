@@ -11,15 +11,16 @@
  * 这样新增同类卡只加一行、不改代码（第 5.1 节、第 13 节）。
  */
 USTRUCT(BlueprintType)
-struct FTLWCardTableRow : public FTableRowBase
+struct TLWDATA_API FTLWCardTableRow : public FTableRowBase
 {
 	GENERATED_BODY()
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Card")
 	FName CardId;
 
+	/** 文本用 FString：本工程不做本地化（设计第 10 节），且 CSV/JSON 导入不必处理 FText 的字面量格式 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Card")
-	FText DisplayName;
+	FString DisplayName;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Card")
 	int32 Cost = 0;
@@ -55,7 +56,7 @@ struct FTLWCardTableRow : public FTableRowBase
 	int32 TriggerMagnitude = 0;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Card")
-	FText RulesText;
+	FString RulesText;
 
 	/** 数据行 → 规则层静态定义 */
 	TLW::FCardDefinition ToCardDefinition() const;
