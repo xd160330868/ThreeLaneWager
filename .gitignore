@@ -17,3 +17,9 @@ Build/
 # 每个编辑器用户自己的本地数据，不进仓库
 Content/Collections/
 Content/Developers/
+
+# PIE / 临时关卡产物（编辑器占着时删不掉，直接忽略）
+Content/NewMap*.umap
+Content/NewMap*.uasset
+Content/__ExternalActors__/
+Content/__ExternalObjects__/

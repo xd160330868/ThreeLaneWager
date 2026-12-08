@@ -2,6 +2,8 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/GameModeBase.h"
+#include "Blueprint/UserWidget.h"
+#include "TLWGame/TLWBattleWidget.h"
 #include "TLWAbilities/TLWGasCardStats.h"
 #include "TLWContent/TLWSession.h"
 #include "TLWData/TLWCardLibraryDataTable.h"
@@ -72,11 +74,60 @@ public:
 	UFUNCTION(BlueprintPure, Category = "TLW|State")
 	FText GetOpponentRulesText() const;
 
+	/** 战斗界面控件类（编辑器里做的 WBP；默认指向 /Game/UI/WBP_Battle） */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "TLW|UI")
+	TSoftClassPtr<UUserWidget> BattleWidgetClass;
+
+	/** 当前显示中的战斗界面 */
+	UPROPERTY(BlueprintReadOnly, Category = "TLW|UI")
+	TObjectPtr<UTLWBattleWidget> BattleWidget;
+
+	/** 把会话状态刷到界面（出牌/结束回合/换场后调用） */
+	UFUNCTION(BlueprintCallable, Category = "TLW|UI")
+	void RefreshUI();
+
+	/** 打开牌堆界面（PileKind 决定看哪一堆） */
+	UFUNCTION(BlueprintCallable, Category = "TLW|UI")
+	void OpenPileScreen(ETLWPileKind PileKind);
+
+	/** 暂停界面：显示 / 隐藏 / 切换（Escape 与暂停按钮都走这三个） */
+	UFUNCTION(BlueprintCallable, Category = "TLW|UI")
+	void ShowPauseMenu();
+
+	UFUNCTION(BlueprintCallable, Category = "TLW|UI")
+	void HidePauseMenu();
+
+	UFUNCTION(BlueprintCallable, Category = "TLW|UI")
+	void TogglePauseMenu();
+
+	UFUNCTION(BlueprintPure, Category = "TLW|UI")
+	bool IsPauseMenuVisible() const;
+
 	/** 给后续 UI/调试用：直接拿会话（只读语义由调用方自律） */
 	TLW::FSession& GetSession();
 
 private:
 	bool EnsureLibraryLoaded();
+
+	/** 把界面上的按钮/卡牌事件接到对局操作（AddDynamic 要求槽函数是 UFUNCTION） */
+	void BindWidgetDelegates();
+
+	UFUNCTION() void HandleEndTurnClicked();
+	UFUNCTION() void HandleDeckClicked();
+	UFUNCTION() void HandleDiscardClicked();
+	UFUNCTION() void HandlePauseClicked();
+	UFUNCTION() void HandleHandCardClicked(UTLWCardWidget* Card);
+	UFUNCTION() void HandlePileScreenClosed();
+	UFUNCTION() void HandlePauseResumeClicked();
+	UFUNCTION() void HandlePauseRestartClicked();
+	UFUNCTION() void HandlePauseSaveClicked();
+	UFUNCTION() void HandlePauseLoadClicked();
+	UFUNCTION() void HandlePauseMainMenuClicked();
+
+	/** 牌堆界面用的文本行（“名称  攻/血/盾”） */
+	void CollectPileLines(ETLWPileKind PileKind, TArray<FText>& OutLines);
+	/** 创建并把战斗界面加进视口（失败只记日志，不影响对局） */
+	bool ShowBattleWidget();
 
 	TLW::FCardLibraryDataTable Library;
 	TLW::FSession Session;
