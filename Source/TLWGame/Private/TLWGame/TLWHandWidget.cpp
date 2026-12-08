@@ -41,7 +41,7 @@ void UTLWHandWidget::SetHandCards(const TArray<FTLWHandCardView>& InCards)
 		if (CardWidgets[Index] != nullptr)
 		{
 			CardWidgets[Index]->SetCardData(HandCards[Index].Name, HandCards[Index].Cost, HandCards[Index].Attack,
-				HandCards[Index].Health, HandCards[Index].Shield, HandCards[Index].Description);
+				HandCards[Index].Health, HandCards[Index].Shield, HandCards[Index].Description, HandCards[Index].bIsMinion);
 			CardWidgets[Index]->CardSlotIndex = HandCards[Index].HandIndex;
 		}
 	}
@@ -91,7 +91,7 @@ void UTLWHandWidget::RebuildCards()
 		Card->bDraggable = true;
 		Card->CardSlotIndex = HandCards[Index].HandIndex;
 		Card->SetCardData(HandCards[Index].Name, HandCards[Index].Cost, HandCards[Index].Attack,
-			HandCards[Index].Health, HandCards[Index].Shield, HandCards[Index].Description);
+			HandCards[Index].Health, HandCards[Index].Shield, HandCards[Index].Description, HandCards[Index].bIsMinion);
 		Card->SetVisibility(ESlateVisibility::Visible);
 
 		UCanvasPanelSlot* CardSlot = CardCanvas->AddChildToCanvas(Card);

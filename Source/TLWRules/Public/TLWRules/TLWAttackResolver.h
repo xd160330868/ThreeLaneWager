@@ -17,6 +17,25 @@ namespace TLW
 		int32 ScalePush = 0;
 		/** 该次攻击把对位打死（立即离场，不进 Cleanup 批次）——第 11 节第 1 条要断的就是这个 */
 		bool bVictimDied = false;
+
+		// —— 以下三项是给界面演出用的（规则判定不读它们）——
+
+		/** 实际打出的攻击力 */
+		int32 Damage = 0;
+
+		/** 溢出（有对位时推动刻度的那部分） */
+		int32 Overflow = 0;
+
+		/** 攻击方 / 受击方的卡 Id（空路时 VictimCardId 为空） */
+		FName AttackerCardId;
+		FName VictimCardId;
+
+		/** 攻方所在阵营（界面据此决定往哪边前冲） */
+		EFaction AttackerSide = EFaction::Player;
+
+		/** 受击方在这一次攻击之后的生命 / 护盾（界面立刻更新，不等整轮结算完） */
+		int32 VictimHealthAfter = 0;
+		int32 VictimShieldAfter = 0;
 	};
 
 	struct FAttackPhaseResult

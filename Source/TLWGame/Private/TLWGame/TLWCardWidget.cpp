@@ -1,8 +1,105 @@
 #include "TLWGame/TLWCardWidget.h"
 
 #include "Components/TextBlock.h"
+#include "Components/Border.h"
 #include "InputCoreTypes.h"
 #include "TLWGame/TLWHandWidget.h"
+
+void UTLWCardWidget::PlayLungeTowards(const FVector2D& Direction, float Distance, float Duration)
+{
+	LungeOffset = Direction.GetSafeNormal() * Distance;
+	LungeDuration = FMath::Max(0.05f, Duration);
+	LungeTimeLeft = LungeDuration;
+}
+
+void UTLWCardWidget::PlaySummonSlideIn(const FVector2D& FromOffset, float Duration)
+{
+	SlideFrom = FromOffset;
+	SlideDuration = FMath::Max(0.05f, Duration);
+	SlideTimeLeft = SlideDuration;
+
+	// 第一帧就摆在起点，否则会先出现在槽位上再跳回去
+	FWidgetTransform Transform = GetRenderTransform();
+	Transform.Translation = SlideFrom;
+	SetRenderTransform(Transform);
+}
+
+void UTLWCardWidget::PlayHitFlash(float Duration)
+{
+	if (CardFrame != nullptr && FlashTimeLeft < 0.0f)
+	{
+		CardFrameBaseColor = CardFrame->GetBrushColor();
+	}
+	FlashDuration = FMath::Max(0.05f, Duration);
+	FlashTimeLeft = FlashDuration;
+}
+
+void UTLWCardWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
+{
+	Super::NativeTick(MyGeometry, InDeltaTime);
+
+	// 位移：前冲（正弦弧）与入场滑入（缓出）可以叠加
+	FVector2D TotalTranslation = FVector2D::ZeroVector;
+	bool bTransformDirty = false;
+
+	if (LungeTimeLeft > 0.0f)
+	{
+		LungeTimeLeft -= InDeltaTime;
+		const float Alpha = FMath::Clamp(1.0f - LungeTimeLeft / LungeDuration, 0.0f, 1.0f);
+		TotalTranslation += LungeOffset * FMath::Sin(Alpha * PI);
+		bTransformDirty = true;
+		if (LungeTimeLeft <= 0.0f)
+		{
+			LungeTimeLeft = -1.0f;
+		}
+	}
+
+	if (SlideTimeLeft > 0.0f)
+	{
+		SlideTimeLeft -= InDeltaTime;
+		const float Alpha = FMath::Clamp(1.0f - SlideTimeLeft / SlideDuration, 0.0f, 1.0f);
+		// 缓出：一开始快、贴近槽位时慢下来
+		const float Ease = 1.0f - FMath::Pow(1.0f - Alpha, 3.0f);
+		TotalTranslation += SlideFrom * (1.0f - Ease);
+		bTransformDirty = true;
+		if (SlideTimeLeft <= 0.0f)
+		{
+			SlideTimeLeft = -1.0f;
+		}
+	}
+
+	if (bTransformDirty)
+	{
+		FWidgetTransform Transform = GetRenderTransform();
+		Transform.Translation = TotalTranslation;
+		SetRenderTransform(Transform);
+	}
+
+	// 受击闪红
+	if (FlashTimeLeft > 0.0f)
+	{
+		FlashTimeLeft -= InDeltaTime;
+		if (CardFrame != nullptr)
+		{
+			const float Alpha = FMath::Clamp(1.0f - FlashTimeLeft / FlashDuration, 0.0f, 1.0f);
+			const float Intensity = FMath::Sin(Alpha * PI) * 0.45f;
+			CardFrame->SetBrushColor(FLinearColor(
+				FMath::Lerp(CardFrameBaseColor.R, 1.0f, Intensity),
+				FMath::Lerp(CardFrameBaseColor.G, 0.25f, Intensity),
+				FMath::Lerp(CardFrameBaseColor.B, 0.25f, Intensity),
+				CardFrameBaseColor.A));
+
+			if (FlashTimeLeft <= 0.0f)
+			{
+				CardFrame->SetBrushColor(CardFrameBaseColor);
+			}
+		}
+		else
+		{
+			FlashTimeLeft = -1.0f;
+		}
+	}
+}
 
 UTLWHandWidget* UTLWCardWidget::FindHandWidget() const
 {
@@ -109,22 +206,60 @@ void UTLWCardWidget::ApplyText(UTextBlock* Target, const FText& Text) const
 	}
 }
 
-void UTLWCardWidget::SetCardData(const FText& InName, int32 InCost, int32 InAttack, int32 InHealth, int32 InShield, const FText& InDescription)
+void UTLWCardWidget::SetCardData(const FText& InName, int32 InCost, int32 InAttack, int32 InHealth, int32 InShield, const FText& InDescription, bool bInIsMinion)
 {
 	DisplayName = InName;
 	DisplayCost = InCost;
+	DisplayAttack = InAttack;
+	bIsMinionCard = bInIsMinion;
 
 	ApplyText(CardName, InName);
 	ApplyText(CardCost, FText::AsNumber(InCost));
+
+	// 法术牌没有攻/血：整块隐藏，不要让 0 占版面（控件会被复用，所以两种状态都要显式设置）
+	const ESlateVisibility StatVisibility = bInIsMinion ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed;
+	if (CardAttack != nullptr) { CardAttack->SetVisibility(StatVisibility); }
+	if (CardHealth != nullptr) { CardHealth->SetVisibility(StatVisibility); }
+
 	ApplyText(CardAttack, FText::AsNumber(InAttack));
 	ApplyText(CardHealth, FText::AsNumber(InHealth));
 
 	// 护盾按卡面约定显示为 +N；为 0 时不占版面
-	ApplyText(CardShield, (InShield > 0)
+	const bool bShowShield = bInIsMinion && InShield > 0;
+	if (CardShield != nullptr)
+	{
+		CardShield->SetVisibility(bShowShield ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+	}
+	ApplyText(CardShield, bShowShield
 		? FText::Format(FText::FromString(TEXT("+{0}")), FText::AsNumber(InShield))
 		: FText::GetEmpty());
 
 	ApplyText(CardDiscription, InDescription);
+}
+
+void UTLWCardWidget::SetStats(int32 InAttack, int32 InHealth, int32 InShield)
+{
+	if (!bIsMinionCard)
+	{
+		return;
+	}
+
+	ApplyText(CardAttack, FText::FromString(FString::Printf(TEXT("%d"), InAttack)));
+	ApplyText(CardHealth, FText::FromString(FString::Printf(TEXT("%d"), InHealth)));
+
+	if (CardShield != nullptr)
+	{
+		if (InShield > 0)
+		{
+			CardShield->SetText(FText::FromString(FString::Printf(TEXT("+%d"), InShield)));
+			CardShield->SetVisibility(ESlateVisibility::HitTestInvisible);
+		}
+		else
+		{
+			CardShield->SetText(FText::GetEmpty());
+			CardShield->SetVisibility(ESlateVisibility::Collapsed);
+		}
+	}
 }
 
 void UTLWCardWidget::SetEmpty()
@@ -137,9 +272,16 @@ void UTLWCardWidget::SetEmpty()
 	ApplyText(CardHealth, FText::GetEmpty());
 	ApplyText(CardShield, FText::GetEmpty());
 	ApplyText(CardDiscription, FText::GetEmpty());
+
+	// 空槽位不留任何数值块：卡位是复用的，只清文字会让旧的可见性状态漏出来
+	if (CardAttack != nullptr) { CardAttack->SetVisibility(ESlateVisibility::Collapsed); }
+	if (CardHealth != nullptr) { CardHealth->SetVisibility(ESlateVisibility::Collapsed); }
+	if (CardShield != nullptr) { CardShield->SetVisibility(ESlateVisibility::Collapsed); }
+	bIsMinionCard = true;
 }
 
 void UTLWCardWidget::SetFromDefinition(const TLW::FCardDefinition& Definition, int32 InAttack, int32 InHealth, int32 InShield)
 {
-	SetCardData(Definition.DisplayName, Definition.Cost, InAttack, InHealth, InShield, Definition.RulesText);
+	SetCardData(Definition.DisplayName, Definition.Cost, InAttack, InHealth, InShield, Definition.RulesText,
+		Definition.Type == TLW::ECardType::Minion);
 }

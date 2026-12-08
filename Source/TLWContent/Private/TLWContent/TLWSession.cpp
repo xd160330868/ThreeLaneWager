@@ -5,6 +5,7 @@
 #include "TLWContent/TLWRunState.h"
 #include "TLWCore/TLWCardLibrary.h"
 #include "TLWCore/TLWRulesConstants.h"
+#include "TLWCore/TLWCardInstance.h"
 #include "TLWCore/TLWCardStats.h"
 #include "TLWCore/TLWRulesConstants.h"
 #include "TLWCore/TLWCombatState.h"
@@ -146,23 +147,36 @@ namespace TLW
 		return Match->GetTurnEngine().TryPlayCard(EFaction::Player, FPlayRequest(HandIndex, Lane));
 	}
 
-	void FSession::EndPlayerTurn()
+	FTLWTurnSequence FSession::EndPlayerTurn()
 	{
+		FTLWTurnSequence Sequence;
 		if (!IsMatchActive())
 		{
-			return;
+			return Sequence;
 		}
 
-		Match->GetTurnEngine().EndTurn(EFaction::Player);
+		const int32 HandBefore = Match->GetState().GetFaction(EFaction::Player).Hand.Num();
+
+		Sequence.PlayerAttack = Match->GetTurnEngine().EndTurn(EFaction::Player);
 		if (Match->IsFinished())
 		{
-			return;
+			Sequence.bMatchFinished = true;
+			Sequence.Result = Match->GetResult();
+			return Sequence;
 		}
 
-		RunOpponentTurn();
+		RunOpponentTurn(Sequence);
+
+		const FCombatState& StateAfter = Match->GetState();
+		Sequence.PlayerDrawnCards = StateAfter.GetFaction(EFaction::Player).Hand.Num() - HandBefore;
+		Sequence.PlayerEnergyAfter = StateAfter.GetFaction(EFaction::Player).GetEnergy();
+		Sequence.PlayerTurnNumberAfter = StateAfter.GetTurnNumber();
+		Sequence.bMatchFinished = Match->IsFinished();
+		Sequence.Result = Match->GetResult();
+		return Sequence;
 	}
 
-	void FSession::RunOpponentTurn()
+	void FSession::RunOpponentTurn(FTLWTurnSequence& InOutSequence)
 	{
 		while (IsMatchActive() && Match->GetState().GetSideToAct() == EFaction::Opponent)
 		{
@@ -170,13 +184,30 @@ namespace TLW
 			FPlayRequest Play;
 			if (FAiPolicy::ChoosePlay(Match->GetState(), EFaction::Opponent, CurrentOpponent.AiWeights, Play))
 			{
+				// 出牌前把这张牌记下来（出牌后它就不在手牌里了）
+				const FCardInstance* HandCard = Match->GetState().GetFaction(EFaction::Opponent).Hand.GetAt(Play.HandIndex);
+				FTLWOpponentPlay Record;
+				if (HandCard != nullptr)
+				{
+					Record.CardId = HandCard->Definition.Id;
+					Record.DisplayName = HandCard->Definition.DisplayName;
+					Record.Lane = Play.Lane;
+					Record.Cost = HandCard->Definition.Cost;
+					Record.bWasMinion = HandCard->Definition.Type == ECardType::Minion;
+					Record.Attack = HandCard->Definition.Attack;
+					Record.Health = HandCard->Definition.Health;
+					Record.Shield = HandCard->Definition.Shield;
+					Record.Description = HandCard->Definition.RulesText;
+				}
+
 				if (Match->GetTurnEngine().TryPlayCard(EFaction::Opponent, Play) == EPlayRejection::None)
 				{
+					InOutSequence.OpponentPlays.Add(Record);
 					continue;
 				}
 			}
 
-			Match->GetTurnEngine().EndTurn(EFaction::Opponent);
+			InOutSequence.OpponentAttack = Match->GetTurnEngine().EndTurn(EFaction::Opponent);
 			break;
 		}
 	}

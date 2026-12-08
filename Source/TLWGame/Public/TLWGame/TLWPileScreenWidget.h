@@ -27,6 +27,10 @@ struct TLWGAME_API FTLWPileCardView
 	UPROPERTY(BlueprintReadOnly, Category = "Pile")
 	int32 Cost = 0;
 
+	/** 法术牌不显示攻/血 */
+	UPROPERTY(BlueprintReadOnly, Category = "Pile")
+	bool bIsMinion = true;
+
 	UPROPERTY(BlueprintReadOnly, Category = "Pile")
 	int32 Attack = 0;
 

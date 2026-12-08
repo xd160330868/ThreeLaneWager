@@ -24,6 +24,10 @@ struct TLWGAME_API FTLWHandCardView
 	UPROPERTY(BlueprintReadOnly, Category = "Hand")
 	int32 Cost = 0;
 
+	/** 法术牌不显示攻/血（它们本来就是 0） */
+	UPROPERTY(BlueprintReadOnly, Category = "Hand")
+	bool bIsMinion = true;
+
 	UPROPERTY(BlueprintReadOnly, Category = "Hand")
 	int32 Attack = 0;
 

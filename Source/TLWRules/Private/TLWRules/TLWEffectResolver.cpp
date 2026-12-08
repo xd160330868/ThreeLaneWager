@@ -29,6 +29,8 @@ namespace TLW
 			const FDamageResult Damage = FDamageResolver::ApplyToCard(*Target, Definition.EffectMagnitude);
 			if (Damage.bLethal)
 			{
+				// 被法术打死的随从同样进弃牌堆
+				State.GetFaction(EnemySide).Deck.Discard(*Target);
 				State.GetBoard().Remove(EnemySide, TargetLane);
 			}
 			return true;

@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "TLWContent/TLWSaveData.h"
+#include "TLWRules/TLWAttackResolver.h"
 #include "TLWCore/TLWOpponentProfile.h"
 #include "TLWCore/TLWRulesTypes.h"
 
@@ -10,6 +11,46 @@ namespace TLW
 	class FCardLibrary;
 	class FMatch;
 	class FRunState;
+
+	/** 对手这一次出牌（演出用记录） */
+	struct TLWCONTENT_API FTLWOpponentPlay
+	{
+		FName CardId;
+		FText DisplayName;
+		ELane Lane = ELane::Left;
+		int32 Cost = 0;
+		bool bWasMinion = true;
+
+		/** 上场后的显示数值（界面在「对手出牌」这一步就能把它摆上去） */
+		int32 Attack = 0;
+		int32 Health = 0;
+		int32 Shield = 0;
+		FText Description;
+	};
+
+	/**
+	 * 玩家结束回合后发生的一整段过程。
+	 * 规则层一次性算完，界面照着这份记录逐步播放（事件队列 + 定时器）。
+	 */
+	struct TLWCONTENT_API FTLWTurnSequence
+	{
+		/** 玩家方攻击阶段 */
+		FAttackPhaseResult PlayerAttack;
+
+		/** 对手出了哪些牌（按顺序） */
+		TArray<FTLWOpponentPlay> OpponentPlays;
+
+		/** 对手方攻击阶段 */
+		FAttackPhaseResult OpponentAttack;
+
+		/** 玩家新回合开场：抽了几张、能量、回合数 */
+		int32 PlayerDrawnCards = 0;
+		int32 PlayerEnergyAfter = 0;
+		int32 PlayerTurnNumberAfter = 0;
+
+		bool bMatchFinished = false;
+		EMatchResult Result = EMatchResult::InProgress;
+	};
 
 	/**
 	 * 一局轮回的编排层（第 8 节）：牌组 → 三场 → 灯。
@@ -48,14 +89,14 @@ namespace TLW
 
 		/** 玩家出牌：返回拒绝原因，None 表示成功 */
 		EPlayRejection PlayCard(int32 HandIndex, ELane Lane);
-		/** 玩家结束回合：攻击 → 清理 → 对手回合（AI 自动出牌并结束） */
-		void EndPlayerTurn();
+		/** 玩家结束回合：攻击 → 清理 → 对手回合（AI 自动出牌并结束）；返回整段过程的记录供界面演出 */
+		FTLWTurnSequence EndPlayerTurn();
 
 		/** 本场若已结束，把胜负落进轮回（灭灯重打 / 进入下一场 / 通关）；返回是否需要开下一场 */
 		bool SettleMatchIfFinished();
 
 	private:
-		void RunOpponentTurn();
+		void RunOpponentTurn(FTLWTurnSequence& InOutSequence);
 
 		const FCardLibrary* Library = nullptr;
 		class IMatchValueFactory* StatsFactory = nullptr;

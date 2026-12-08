@@ -128,6 +128,12 @@ void ATLWGameModeBase::ShowMainMenu()
 
 	if (MainMenuWidget != nullptr)
 	{
+		// 主界面期间把战斗界面折叠，避免两套 UI 叠在一起
+		if (BattleWidget != nullptr)
+		{
+			BattleWidget->SetVisibility(ESlateVisibility::Collapsed);
+		}
+
 		MainMenuWidget->SetContinueAvailable(HasSave());
 		MainMenuWidget->SetVisibility(ESlateVisibility::Visible);
 		UE_LOG(LogTemp, Display, TEXT("TLW 主界面：显示（可继续=%d）"), HasSave() ? 1 : 0);
@@ -139,6 +145,12 @@ void ATLWGameModeBase::HideMainMenu()
 	if (MainMenuWidget != nullptr)
 	{
 		MainMenuWidget->SetVisibility(ESlateVisibility::Collapsed);
+	}
+
+	// 回到游戏：战斗界面重新可见
+	if (BattleWidget != nullptr)
+	{
+		BattleWidget->SetVisibility(ESlateVisibility::Visible);
 	}
 }
 
@@ -341,6 +353,8 @@ void ATLWGameModeBase::BindWidgetDelegates()
 		PauseMenu->OnReturnToMainMenu.AddDynamic(this, &ATLWGameModeBase::HandlePauseMainMenuClicked);
 	}
 
+	BattleWidget->OnTurnSequenceFinished.AddDynamic(this, &ATLWGameModeBase::HandleTurnSequenceFinished);
+
 	if (UTLWHandWidget* HandWidget = BattleWidget->GetHandWidget())
 	{
 		HandWidget->OnDragBegan.AddDynamic(this, &ATLWGameModeBase::HandleHandDragBegan);
@@ -382,6 +396,13 @@ void ATLWGameModeBase::RefreshUI()
 	if (const TLW::FOpponentProfile* Profile = Session.GetCurrentOpponent())
 	{
 		BattleWidget->SetOpponentInfo(Profile->DisplayName, Profile->RulesText);
+
+		// 换对手 → 战报清零，避免上一场的记录混进这一场
+		if (Profile->Id != LastOpponentId)
+		{
+			LastOpponentId = Profile->Id;
+			BattleWidget->ClearTurnLog();
+		}
 	}
 
 	const TLW::FFactionState& Player = State.GetFaction(TLW::EFaction::Player);
@@ -405,7 +426,8 @@ void ATLWGameModeBase::RefreshUI()
 			if (Card != nullptr && Card->IsAlive())
 			{
 				BattleWidget->SetBoardCard(Side, Lane, false, Card->Definition.DisplayName, Card->Definition.Cost,
-					Card->GetAttack(), Card->GetHealth(), Card->GetShield(), Card->Definition.RulesText);
+					Card->GetAttack(), Card->GetHealth(), Card->GetShield(), Card->Definition.RulesText,
+					Card->Definition.Type == TLW::ECardType::Minion);
 			}
 			else
 			{
@@ -425,6 +447,7 @@ void ATLWGameModeBase::RefreshUI()
 		View.HandIndex = Index;
 		View.Name = Card.Definition.DisplayName;
 		View.Cost = Card.Definition.Cost;
+		View.bIsMinion = Card.Definition.Type == TLW::ECardType::Minion;
 		View.Attack = Card.GetAttack();
 		View.Health = Card.GetHealth();
 		View.Shield = Card.GetShield();
@@ -445,7 +468,7 @@ void ATLWGameModeBase::RefreshUI()
 			if (HandViews.IsValidIndex(Index))
 			{
 				BattleWidget->SetHandCard(Index, true, HandViews[Index].Name, HandViews[Index].Cost, HandViews[Index].Attack,
-					HandViews[Index].Health, HandViews[Index].Shield, HandViews[Index].Description);
+					HandViews[Index].Health, HandViews[Index].Shield, HandViews[Index].Description, HandViews[Index].bIsMinion);
 			}
 			else
 			{
@@ -468,8 +491,33 @@ void ATLWGameModeBase::RefreshUI()
 
 void ATLWGameModeBase::HandleEndTurnClicked()
 {
+	// 演出还没播完就别受理新的结束回合
+	if (BattleWidget != nullptr && BattleWidget->IsPlayingSequence())
+	{
+		return;
+	}
+
 	UE_LOG(LogTemp, Display, TEXT("TLW UI：结束回合"));
-	Session.EndPlayerTurn();
+	PendingSequence = Session.EndPlayerTurn();
+
+	if (UTLWActionButtonWidget* EndTurn = BattleWidget != nullptr ? BattleWidget->GetEndTurnButton() : nullptr)
+	{
+		EndTurn->SetInteractable(false);
+	}
+
+	if (BattleWidget != nullptr)
+	{
+		// 规则已经算完，界面按记录一步步播；播完再结算/存档/刷新
+		BattleWidget->PlayTurnSequence(PendingSequence);
+		return;
+	}
+
+	HandleTurnSequenceFinished();
+}
+
+void ATLWGameModeBase::HandleTurnSequenceFinished()
+{
+	// 演出播完：这时候状态与界面才对齐，结算与存档都放这里（Q5：演出播完再存档）
 	if (Session.SettleMatchIfFinished())
 	{
 		// 敌人被击败、奖励已发 → 自动存档（记下「刚打完」这个阶段）
@@ -478,7 +526,13 @@ void ATLWGameModeBase::HandleEndTurnClicked()
 		// 完成奖励选择、进入下一场 → 再存一次，读档直接从新一场开局
 		AutosaveNow();
 	}
+
 	RefreshUI();
+
+	if (UTLWActionButtonWidget* EndTurn = BattleWidget != nullptr ? BattleWidget->GetEndTurnButton() : nullptr)
+	{
+		EndTurn->SetInteractable(true);
+	}
 }
 
 void ATLWGameModeBase::HandleDeckClicked()
@@ -530,6 +584,7 @@ void ATLWGameModeBase::CollectPileCards(ETLWPileKind PileKind, TArray<FTLWPileCa
 		FTLWPileCardView View;
 		View.Name = Definition.DisplayName;
 		View.Cost = Definition.Cost;
+		View.bIsMinion = Definition.Type == TLW::ECardType::Minion;
 		View.Attack = Definition.Attack;
 		View.Health = Definition.Health;
 		View.Shield = Definition.Shield;
@@ -542,6 +597,7 @@ void ATLWGameModeBase::CollectPileCards(ETLWPileKind PileKind, TArray<FTLWPileCa
 		FTLWPileCardView View;
 		View.Name = Card.Definition.DisplayName;
 		View.Cost = Card.Definition.Cost;
+		View.bIsMinion = Card.Definition.Type == TLW::ECardType::Minion;
 		View.Attack = Card.GetAttack();
 		View.Health = Card.GetHealth();
 		View.Shield = Card.GetShield();
@@ -873,8 +929,25 @@ bool ATLWGameModeBase::PlayCard(int32 HandIndex, int32 LaneIndex, int32& OutReje
 		return false;
 	}
 
+	// 出牌前先把这张牌的名字记下来（成功后才写进战报）
+	FText PlayedName = FText::GetEmpty();
+	if (TLW::FMatch* Match = Session.GetMatch())
+	{
+		if (const TLW::FCardInstance* Card = Match->GetState().GetFaction(TLW::EFaction::Player).Hand.GetAt(HandIndex))
+		{
+			PlayedName = Card->Definition.DisplayName;
+		}
+	}
+
 	const TLW::EPlayRejection Rejection = Session.PlayCard(HandIndex, static_cast<TLW::ELane>(LaneIndex));
 	OutRejection = static_cast<int32>(Rejection);
+
+	if (Rejection == TLW::EPlayRejection::None && BattleWidget != nullptr && !PlayedName.IsEmpty())
+	{
+		const TCHAR* LaneName = (LaneIndex == 0) ? TEXT("左路") : ((LaneIndex == 1) ? TEXT("中路") : TEXT("右路"));
+		BattleWidget->AddReportLine(FText::FromString(FString::Printf(TEXT("你打出 %s 到%s"), *PlayedName.ToString(), LaneName)), true);
+	}
+
 	return Rejection == TLW::EPlayRejection::None;
 }
 

@@ -6,6 +6,7 @@
 #include "TLWCardWidget.generated.h"
 
 class UTextBlock;
+class UBorder;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnTLWCardClicked, UTLWCardWidget*, Card);
 
@@ -21,7 +22,11 @@ class TLWGAME_API UTLWCardWidget : public UUserWidget
 public:
 	/** 填充一张卡：名称 / 费用 / 攻 / 血 / 护盾（护盾显示为 +N，0 时不显示）/ 描述 */
 	UFUNCTION(BlueprintCallable, Category = "TLW|Card")
-	void SetCardData(const FText& InName, int32 InCost, int32 InAttack, int32 InHealth, int32 InShield, const FText& InDescription);
+	void SetCardData(const FText& InName, int32 InCost, int32 InAttack, int32 InHealth, int32 InShield, const FText& InDescription, bool bInIsMinion = true);
+
+	/** 只更新攻/血/盾三个数值（受击后立刻刷新，不动名字与描述） */
+	UFUNCTION(BlueprintCallable, Category = "TLW|Card")
+	void SetStats(int32 InAttack, int32 InHealth, int32 InShield);
 
 	/** 空卡位状态（场上没牌时） */
 	UFUNCTION(BlueprintCallable, Category = "TLW|Card")
@@ -38,6 +43,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "TLW|Card")
 	int32 GetDisplayCost() const { return DisplayCost; }
 
+	UFUNCTION(BlueprintPure, Category = "TLW|Card")
+	int32 GetDisplayAttack() const { return DisplayAttack; }
+
 	/** 被点（手牌用它出牌） */
 	UPROPERTY(BlueprintAssignable, Category = "TLW|Card")
 	FOnTLWCardClicked OnCardClicked;
@@ -51,6 +59,20 @@ public:
 	virtual FReply NativeOnMouseMove(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override;
 	virtual void NativeOnMouseEnter(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override;
 	virtual void NativeOnMouseLeave(const FPointerEvent& InMouseEvent) override;
+
+	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
+
+	/** 攻击前冲：朝指定方向位移一小段再回位（场上卡用） */
+	UFUNCTION(BlueprintCallable, Category = "TLW|Card")
+	void PlayLungeTowards(const FVector2D& Direction, float Distance = 26.0f, float Duration = 0.28f);
+
+	/** 受击闪红：整张卡略变红后恢复 */
+	UFUNCTION(BlueprintCallable, Category = "TLW|Card")
+	void PlayHitFlash(float Duration = 0.32f);
+
+	/** 入场：从 FromOffset（槽位坐标系的偏移）滑入到槽位；对手召唤用它从上方滑下 */
+	UFUNCTION(BlueprintCallable, Category = "TLW|Card")
+	void PlaySummonSlideIn(const FVector2D& FromOffset, float Duration = 0.35f);
 
 	/** 只有手牌里的卡可以拖（场上卡位不可拖） */
 	UPROPERTY(BlueprintReadWrite, Category = "TLW|Card")
@@ -81,6 +103,10 @@ protected:
 	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "TLW|Card")
 	TObjectPtr<UTextBlock> CardDiscription;
 
+	/** 卡面底框：受击闪红改它的颜色 */
+	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "TLW|Card")
+	TObjectPtr<UBorder> CardFrame;
+
 private:
 	void ApplyText(UTextBlock* Target, const FText& Text) const;
 
@@ -90,6 +116,21 @@ private:
 	bool bMouseCaptured = false;
 	FVector2D PressScreenPosition = FVector2D::ZeroVector;
 
+	// —— 演出状态（<0 表示不在播）——
+	float LungeTimeLeft = -1.0f;
+	float LungeDuration = 0.28f;
+	FVector2D LungeOffset = FVector2D::ZeroVector;
+	float FlashTimeLeft = -1.0f;
+	float FlashDuration = 0.32f;
+	FLinearColor CardFrameBaseColor = FLinearColor::White;
+
+	// 入场滑入
+	float SlideTimeLeft = -1.0f;
+	float SlideDuration = 0.35f;
+	FVector2D SlideFrom = FVector2D::ZeroVector;
+
 	FText DisplayName;
 	int32 DisplayCost = 0;
+	int32 DisplayAttack = 0;
+	bool bIsMinionCard = true;
 };

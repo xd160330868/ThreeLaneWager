@@ -172,6 +172,7 @@ namespace TLW
 				const FCardInstance* Card = State.GetBoard().GetCard(Side, Lane);
 				if (Card != nullptr && !Card->IsAlive())
 				{
+					State.GetFaction(Side).Deck.Discard(*Card);
 					State.GetBoard().Remove(Side, Lane);
 				}
 			}

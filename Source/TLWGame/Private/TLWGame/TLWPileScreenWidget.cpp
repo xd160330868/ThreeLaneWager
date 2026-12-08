@@ -172,7 +172,7 @@ void UTLWPileScreenWidget::ShowCards(const TArray<FTLWPileCardView>& Cards)
 		}
 
 		const FTLWPileCardView& Data = Cards[Index];
-		Card->SetCardData(Data.Name, Data.Cost, Data.Attack, Data.Health, Data.Shield, Data.Description);
+		Card->SetCardData(Data.Name, Data.Cost, Data.Attack, Data.Health, Data.Shield, Data.Description, Data.bIsMinion);
 		Card->bDraggable = false;
 		Card->SetVisibility(ESlateVisibility::HitTestInvisible);
 

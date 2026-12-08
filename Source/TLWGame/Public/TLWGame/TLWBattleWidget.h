@@ -2,6 +2,8 @@
 
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
+#include "TLWContent/TLWSession.h"
+#include "Components/Button.h"
 #include "TLWCore/TLWRulesTypes.h"
 #include "TLWBattleWidget.generated.h"
 
@@ -16,6 +18,11 @@ class UTLWHandWidget;
 class UTLWAimLayer;
 class UBorder;
 class UCanvasPanel;
+class UScrollBox;
+class UVerticalBox;
+
+/** 一整个回合过程播放结束（GameMode 在这里才做结算 / 存档 / 刷新） */
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnTLWTurnSequenceFinished);
 
 /**
  * 战斗界面的 C++ 基类（`WBP_Battle` 的父类）。
@@ -39,10 +46,10 @@ public:
 	void SetResources(int32 OpponentDeckCount, int32 Lamps, int32 Energy, int32 MaxEnergy, int32 DrawCount, int32 DiscardCount);
 
 	/** 场上一个卡位：bEmpty 时显示空态（EFaction/ELane 是纯 C++ 枚举，只能 C++ 调） */
-	void SetBoardCard(TLW::EFaction Side, TLW::ELane Lane, bool bEmpty, const FText& Name, int32 Cost, int32 Attack, int32 Health, int32 Shield, const FText& Description);
+	void SetBoardCard(TLW::EFaction Side, TLW::ELane Lane, bool bEmpty, const FText& Name, int32 Cost, int32 Attack, int32 Health, int32 Shield, const FText& Description, bool bIsMinion = true);
 
 	/** 过渡用：旧固定 5 格手牌（HandWidget 就位后不再使用） */
-	void SetHandCard(int32 Index, bool bOccupied, const FText& Name, int32 Cost, int32 Attack, int32 Health, int32 Shield, const FText& Description);
+	void SetHandCard(int32 Index, bool bOccupied, const FText& Name, int32 Cost, int32 Attack, int32 Health, int32 Shield, const FText& Description, bool bIsMinion = true);
 
 	/** 取某个手牌控件的点击事件（GameMode 绑出牌逻辑用） */
 	UTLWCardWidget* GetHandCardWidget(int32 Index) const;
@@ -69,6 +76,32 @@ public:
 	void EndAim();
 	UTLWAimLayer* GetAimLayer() const { return AimLayer; }
 
+	/** ——— 回合演出（事件队列 + 定时器） ——— */
+
+	UPROPERTY(BlueprintAssignable, Category = "TLW|UI")
+	FOnTLWTurnSequenceFinished OnTurnSequenceFinished;
+
+	/** 把一次「结束回合」的完整记录排成事件队列并开始播放 */
+	void PlayTurnSequence(const TLW::FTLWTurnSequence& Sequence);
+
+	UFUNCTION(BlueprintPure, Category = "TLW|UI")
+	bool IsPlayingSequence() const { return SequenceEvents.IsValidIndex(SequenceCursor); }
+
+	/** 播放倍速 1…3（1 倍速 = 基准时长） */
+	UFUNCTION(BlueprintCallable, Category = "TLW|UI")
+	void SetSequenceSpeed(float InSpeed);
+
+	UFUNCTION(BlueprintPure, Category = "TLW|UI")
+	float GetSequenceSpeed() const { return PlaybackSpeed; }
+
+	/** 清空战报（换对手时调用） */
+	UFUNCTION(BlueprintCallable, Category = "TLW|UI")
+	void ClearTurnLog();
+
+	/** 往战报里加一行：bPlayerAction 决定颜色（我方淡绿 / 敌方淡红） */
+	UFUNCTION(BlueprintCallable, Category = "TLW|UI")
+	void AddReportLine(const FText& Line, bool bPlayerAction);
+
 	UTLWActionButtonWidget* GetEndTurnButton() const { return EndTurnButtonWidget; }
 	UTLWPileButtonWidget* GetDeckButton() const { return DeckButtonWidget; }
 	UTLWPileButtonWidget* GetDiscardButton() const { return DiscardButtonWidget; }
@@ -78,7 +111,88 @@ public:
 
 protected:
 	virtual void NativeConstruct() override;
+	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
 
+	/** 运行时的回合日志面板（WBP 里没有 TurnLogScroll/TurnLogList 时自己搭） */
+	void EnsureTurnLog();
+
+	void AppendLogLine(const FText& Line, const FLinearColor& Color = FLinearColor::White);
+	void SpawnDamagePopup(TLW::EFaction Side, TLW::ELane Lane, int32 Amount);
+	void ApplySequenceEvent(int32 Index);
+	void StartNextSequenceEvent();
+	float BaseDurationFor(int32 Index) const;
+	void EnsureSpeedButton();
+
+	UFUNCTION()
+	void HandleSpeedButtonClicked();
+
+	/** WBP_Battle 里由美术建的战报滚动框（没有就用运行时兜底） */
+	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "TLW|UI")
+	TObjectPtr<UScrollBox> ReportBox;
+
+	/** WBP_Battle 里的倍速按钮实例（WBP_SpeedButton） */
+	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "TLW|UI")
+	TObjectPtr<class UTLWSpeedButtonWidget> SpeedButton;
+
+	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "TLW|UI")
+	TObjectPtr<UScrollBox> TurnLogScroll;
+
+	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "TLW|UI")
+	TObjectPtr<UVerticalBox> TurnLogList;
+
+private:
+	enum class ESeqEventKind : uint8
+	{
+		PlayerAttack,
+		OpponentPlay,
+		OpponentAttack,
+		TurnSwitch,
+	};
+
+	struct FSeqEvent
+	{
+		ESeqEventKind Kind = ESeqEventKind::TurnSwitch;
+		TLW::EFaction Side = TLW::EFaction::Player;
+		TLW::ELane Lane = TLW::ELane::Left;
+		int32 Damage = 0;
+		int32 ScalePush = 0;
+		bool bVictimDied = false;
+		FName CardId;
+		FText Text;
+
+		// 受击方这一击之后的状态（立刻刷新卡面用）
+		int32 VictimHealthAfter = 0;
+		int32 VictimShieldAfter = 0;
+
+		// 对手出牌：召唤牌摆在场上需要的样子
+		bool bIsMinion = false;
+		FText CardName;
+		int32 Cost = 0;
+		int32 Attack = 0;
+		int32 Health = 0;
+		int32 Shield = 0;
+		FText Description;
+	};
+
+	struct FDamagePopup
+	{
+		TObjectPtr<class UTextBlock> Text;
+		FVector2D Origin = FVector2D::ZeroVector;
+		float Life = 0.0f;
+		float Duration = 0.6f;
+	};
+
+	TArray<FSeqEvent> SequenceEvents;
+	int32 SequenceCursor = INDEX_NONE;
+	float SequenceTimer = 0.0f;
+	float PlaybackSpeed = 1.0f;
+	TArray<FDamagePopup> DamagePopups;
+	float ScaleTargetPercent = -1.0f;
+	/** 没有 WBP 按钮时的运行时兜底 */
+	TObjectPtr<class UButton> RuntimeSpeedButton;
+	TObjectPtr<class UTextBlock> SpeedLabel;
+
+protected:
 	/** 创建箭头层并挂到最上层 */
 	void EnsureAimLayer();
 

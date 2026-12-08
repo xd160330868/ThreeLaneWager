@@ -37,6 +37,9 @@ namespace TLW
 			FAttackStep Step;
 			Step.Lane = Attacker->Lane;
 			Step.AttackerInstanceId = Attacker->InstanceId;
+			Step.AttackerCardId = Attacker->Definition.Id;
+			Step.AttackerSide = AttackerSide;
+			Step.Damage = Attacker->GetAttack();
 			Attacker->bHasAttackedThisTurn = true;
 
 			int32 ScalePushAmount = 0;
@@ -45,12 +48,17 @@ namespace TLW
 			if (Defender != nullptr && Defender->IsAlive())
 			{
 				Step.VictimInstanceId = Defender->InstanceId;
+				Step.VictimCardId = Defender->Definition.Id;
 				const FDamageResult Damage = FDamageResolver::ApplyToCard(*Defender, Attacker->GetAttack());
 				Step.bVictimDied = Damage.bLethal;
+				Step.Overflow = Damage.Overflow;
+				Step.VictimHealthAfter = FMath::Max(0, Defender->GetHealth());
+				Step.VictimShieldAfter = FMath::Max(0, Defender->GetShield());
 
 				if (Damage.bLethal)
 				{
-					// 立即离场，不等 Cleanup：本阶段后续结算不再看见它
+					// 阵亡的随从进它自己那方的弃牌堆，然后立即离场（不等 Cleanup）
+					State.GetFaction(DefenderSide).Deck.Discard(*Defender);
 					Board.Remove(DefenderSide, Step.Lane);
 				}
 

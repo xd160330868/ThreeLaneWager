@@ -179,10 +179,19 @@ private:
 	UFUNCTION() void HandlePauseResumeClicked();
 	UFUNCTION() void HandlePauseReloadClicked();
 
+	/** 回合演出播完：这时候才结算 / 存档 / 刷新 */
+	UFUNCTION() void HandleTurnSequenceFinished();
+
 	UFUNCTION() void HandleMainMenuNewGame();
 	UFUNCTION() void HandleMainMenuContinue();
 	UFUNCTION() void HandleMainMenuQuit();
 	UFUNCTION() void HandlePauseMainMenuClicked();
+
+	/** 最近一次结束回合的过程记录（演出期间持有） */
+	TLW::FTLWTurnSequence PendingSequence;
+
+	/** 上一帧显示的是哪个对手：变了就清空战报 */
+	FName LastOpponentId;
 
 	int32 DraggingHandIndex = INDEX_NONE;
 	int32 PendingLaneIndex = INDEX_NONE;
