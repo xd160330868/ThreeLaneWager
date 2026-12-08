@@ -46,7 +46,7 @@ bool FTLWSpec_07_MatchSmoke::RunTest(const FString& Parameters)
 	TestEqual(TEXT("开秤偏移取人格值 −1"), State.GetScale().GetValue(), -1);
 	TestEqual(TEXT("玩家起手 4 张"), State.GetFaction(EFaction::Player).Hand.Num(), Rules::PlayerOpeningHand);
 	TestEqual(TEXT("对手起手 3 张"), State.GetFaction(EFaction::Opponent).Hand.Num(), Rules::OpponentOpeningHand);
-	TestEqual(TEXT("玩家能量 4"), State.GetFaction(EFaction::Player).Energy, Rules::PlayerMaxEnergy);
+	TestEqual(TEXT("玩家能量 4"), State.GetFaction(EFaction::Player).GetEnergy(), Rules::PlayerMaxEnergy);
 	TestTrue(TEXT("开局由玩家行动"), State.GetSideToAct() == EFaction::Player);
 	TestTrue(TEXT("开局即主阶段"), State.GetPhase() == EMatchPhase::MainPhase);
 

@@ -15,7 +15,7 @@ namespace TLW
 
 	FSession::~FSession() = default;
 
-	bool FSession::StartNewRun(const FCardLibrary& InLibrary, int32 InSeed, ICardStatsFactory* InStatsFactory)
+	bool FSession::StartNewRun(const FCardLibrary& InLibrary, int32 InSeed, IMatchValueFactory* InStatsFactory)
 	{
 		Library = &InLibrary;
 		Seed = InSeed;

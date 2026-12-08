@@ -3,7 +3,9 @@
 
 #include "TLWCore/TLWCombatState.h"
 #include "TLWRules/TLWAttackResolver.h"
+#include "TLWAbilities/TLWGasCardStats.h"
 #include "TLWTestFixtures.h"
+#include "TLWWorldFixture.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -16,15 +18,19 @@ bool FTLWSpec_01_AttackOrder::RunTest(const FString& Parameters)
 {
 	using namespace TLW;
 
+	// 迁到 GAS：卡牌数值来自 AttributeSet，规则层只管流程
+	Test::FWorldFixture Fixture;
+	FGasStatsFactory StatsFactory(Fixture.Get());
+
 	FCombatState State;
-	State.InitializeMatch(0, TArray<FCardDefinition>(), Rules::PlayerMaxEnergy, TArray<FCardDefinition>(), 3, 1);
+	State.InitializeMatch(0, TArray<FCardDefinition>(), Rules::PlayerMaxEnergy, TArray<FCardDefinition>(), 3, 1, &StatsFactory);
 	State.SetPhase(EMatchPhase::AttackPhase);
 
-	Test::PlaceCard(State, EFaction::Player, ELane::Left, Test::MakeCard(TEXT("P_Left"), 1, 2, 2));
-	Test::PlaceCard(State, EFaction::Player, ELane::Middle, Test::MakeCard(TEXT("P_Mid"), 1, 2, 2));
-	Test::PlaceCard(State, EFaction::Player, ELane::Right, Test::MakeCard(TEXT("P_Right"), 1, 2, 2));
-	Test::PlaceCard(State, EFaction::Opponent, ELane::Middle, Test::MakeCard(TEXT("O_Mid"), 1, 1, 1));
-	Test::PlaceCard(State, EFaction::Opponent, ELane::Right, Test::MakeCard(TEXT("O_Right"), 1, 2, 3));
+	Test::PlaceCard(State, EFaction::Player, ELane::Left, Test::MakeCard(TEXT("P_Left"), 1, 2, 2), &StatsFactory);
+	Test::PlaceCard(State, EFaction::Player, ELane::Middle, Test::MakeCard(TEXT("P_Mid"), 1, 2, 2), &StatsFactory);
+	Test::PlaceCard(State, EFaction::Player, ELane::Right, Test::MakeCard(TEXT("P_Right"), 1, 2, 2), &StatsFactory);
+	Test::PlaceCard(State, EFaction::Opponent, ELane::Middle, Test::MakeCard(TEXT("O_Mid"), 1, 1, 1), &StatsFactory);
+	Test::PlaceCard(State, EFaction::Opponent, ELane::Right, Test::MakeCard(TEXT("O_Right"), 1, 2, 3), &StatsFactory);
 
 	const FAttackPhaseResult Phase = FAttackResolver::ResolveAttackPhase(State, EFaction::Player);
 
@@ -64,11 +70,11 @@ bool FTLWSpec_01_AttackOrder::RunTest(const FString& Parameters)
 
 	// 刻度到端值立即结束本场，剩余路不再结算
 	FCombatState ClampState;
-	ClampState.InitializeMatch(Rules::ScaleMax - 1, TArray<FCardDefinition>(), Rules::PlayerMaxEnergy, TArray<FCardDefinition>(), 3, 1);
+	ClampState.InitializeMatch(Rules::ScaleMax - 1, TArray<FCardDefinition>(), Rules::PlayerMaxEnergy, TArray<FCardDefinition>(), 3, 1, &StatsFactory);
 	ClampState.SetPhase(EMatchPhase::AttackPhase);
-	Test::PlaceCard(ClampState, EFaction::Player, ELane::Left, Test::MakeCard(TEXT("Big1"), 1, 3, 3));
-	Test::PlaceCard(ClampState, EFaction::Player, ELane::Middle, Test::MakeCard(TEXT("Big2"), 1, 3, 3));
-	Test::PlaceCard(ClampState, EFaction::Player, ELane::Right, Test::MakeCard(TEXT("Big3"), 1, 3, 3));
+	Test::PlaceCard(ClampState, EFaction::Player, ELane::Left, Test::MakeCard(TEXT("Big1"), 1, 3, 3), &StatsFactory);
+	Test::PlaceCard(ClampState, EFaction::Player, ELane::Middle, Test::MakeCard(TEXT("Big2"), 1, 3, 3), &StatsFactory);
+	Test::PlaceCard(ClampState, EFaction::Player, ELane::Right, Test::MakeCard(TEXT("Big3"), 1, 3, 3), &StatsFactory);
 
 	const FAttackPhaseResult Clamped = FAttackResolver::ResolveAttackPhase(ClampState, EFaction::Player);
 	TestEqual(TEXT("+9 推 3 → 只结算 1 路即到 +10"), Clamped.Steps.Num(), 1);
@@ -80,6 +86,9 @@ bool FTLWSpec_01_AttackOrder::RunTest(const FString& Parameters)
 	TestEqual(TEXT("刻度停在 +10"), ClampState.GetScale().GetValue(), Rules::ScaleMax);
 	TestTrue(TEXT("立即判玩家胜"), ClampState.GetResult() == EMatchResult::PlayerWon);
 	TestTrue(TEXT("阶段进入 Finished"), ClampState.GetPhase() == EMatchPhase::Finished);
+
+	// 证明确实走了 GAS：两个局面共 8 张卡都由工厂生成 Actor（不是静默回落到内存实现）
+	TestEqual(TEXT("8 张卡的数值由 GAS 工厂生成"), StatsFactory.GetSpawnedCount(), 8);
 
 	return true;
 }

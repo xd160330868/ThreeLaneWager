@@ -33,6 +33,9 @@ namespace TLW
 		/** 「攻击 + 生命」用于【镐头】的目标挑选（第 6.2 节） */
 		int32 GetPowerScore() const;
 
+		/** 把数值换成当前值的内存快照：AI 推演/复制局面时用，避免共享真实 AttributeSet */
+		void SnapshotStats();
+
 		/** 一次伤害结算（先盾后血），返回值含溢出与阵亡 */
 		FDamageOutcome ApplyDamage(int32 Amount);
 		void AddAttack(int32 Amount);
@@ -42,6 +45,6 @@ namespace TLW
 		 * 进场初始化：拷贝静态值，冲锋牌清掉召唤失调。
 		 * StatsFactory 为空时用内存实现（规则测试），非空时由它造数值（GAS）。
 		 */
-		void ResetForPlay(const FCardDefinition& InDefinition, EFaction InOwner, int32 InInstanceId, ICardStatsFactory* StatsFactory = nullptr);
+		void ResetForPlay(const FCardDefinition& InDefinition, EFaction InOwner, int32 InInstanceId, IMatchValueFactory* StatsFactory = nullptr);
 	};
 }

@@ -29,7 +29,7 @@ namespace TLW
 			const TArray<FName>& PlayerDeckCardIds,
 			int32 Seed,
 			TUniquePtr<class IOpponentRuleHook> InRuleHook = nullptr,
-			class ICardStatsFactory* StatsFactory = nullptr);
+			class IMatchValueFactory* StatsFactory = nullptr);
 
 		FCombatState& GetState();
 		const FCombatState& GetState() const;

@@ -3,48 +3,24 @@
 namespace TLW
 {
 	FScale::FScale(int32 InInitialValue)
-		: Value(ClampValue(InInitialValue))
+		: State(MakeShared<FPlainScaleState>(InInitialValue))
 	{
 	}
 
-	int32 FScale::GetValue() const
+	FScale::FScale(TSharedPtr<IScaleState> InState)
+		: State(InState.IsValid() ? InState : MakeShared<FPlainScaleState>(0))
 	{
-		return Value;
 	}
 
-	void FScale::SetValue(int32 InValue)
-	{
-		Value = ClampValue(InValue);
-	}
+	int32 FScale::GetValue() const { return State->GetValue(); }
 
-	int32 FScale::Push(EFaction Pusher, int32 Amount)
-	{
-		const int32 SignedAmount = (Pusher == EFaction::Player) ? Amount : -Amount;
-		const int32 Before = Value;
-		Value = ClampValue(Value + SignedAmount);
-		return FMath::Abs(Value - Before);
-	}
+	void FScale::SetValue(int32 InValue) { State->SetValue(InValue); }
 
-	bool FScale::IsDecided() const
-	{
-		return GetWinner() != EMatchResult::InProgress;
-	}
+	int32 FScale::Push(EFaction Pusher, int32 Amount) { return State->Push(Pusher, Amount); }
 
-	EMatchResult FScale::GetWinner() const
-	{
-		if (Value >= Rules::ScaleMax)
-		{
-			return EMatchResult::PlayerWon;
-		}
-		if (Value <= Rules::ScaleMin)
-		{
-			return EMatchResult::OpponentWon;
-		}
-		return EMatchResult::InProgress;
-	}
+	bool FScale::IsDecided() const { return State->GetWinner() != EMatchResult::InProgress; }
 
-	int32 FScale::ClampValue(int32 InValue)
-	{
-		return FMath::Clamp(InValue, Rules::ScaleMin, Rules::ScaleMax);
-	}
+	EMatchResult FScale::GetWinner() const { return State->GetWinner(); }
+
+	int32 FScale::ClampValue(int32 InValue) { return FPlainScaleState::Clamp(InValue); }
 }

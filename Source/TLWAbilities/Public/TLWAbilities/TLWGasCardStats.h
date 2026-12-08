@@ -33,12 +33,14 @@ namespace TLW
 	};
 
 	/** 在世界里为一张卡生成 Actor，并返回它的 GAS 数值端口 */
-	class TLWABILITIES_API FGasStatsFactory : public ICardStatsFactory
+	class TLWABILITIES_API FGasStatsFactory : public IMatchValueFactory
 	{
 	public:
 		explicit FGasStatsFactory(UWorld* InWorld);
 
 		virtual TSharedPtr<ICardStats> CreateStats(const FCardDefinition& Definition) override;
+		virtual TSharedPtr<IResourcePool> CreateResourcePool(EFaction Side, int32 MaxEnergy, int32 InitialEnergy) override;
+		virtual TSharedPtr<IScaleState> CreateScaleState(int32 InitialValue) override;
 
 		int32 GetSpawnedCount() const { return SpawnedCount; }
 

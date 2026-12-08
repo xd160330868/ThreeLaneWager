@@ -4,7 +4,7 @@ namespace TLW
 {
 	ICardStats::~ICardStats() = default;
 
-	ICardStatsFactory::~ICardStatsFactory() = default;
+	IMatchValueFactory::~IMatchValueFactory() = default;
 
 	FPlainCardStats::FPlainCardStats(int32 InAttack, int32 InHealth, int32 InShield)
 		: Attack(FMath::Max(0, InAttack))

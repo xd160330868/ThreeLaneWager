@@ -1,33 +1,37 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "TLWCore/TLWMatchValues.h"
 #include "TLWCore/TLWRulesTypes.h"
 
 namespace TLW
 {
 	/**
-	 * 双向刻度秤（第 2、3 节）：范围 −10 … +10，初始为该场开秤值。
-	 * 到端值即停、不越界（第 11 节第 3 条），所以全部写入都走 Clamp。
+	 * 刻度秤的规则层外壳（第 2、3 节）：范围 −10 … +10，到端值即停。
+	 * 真正的值存在 IScaleState 里——游戏里是 GAS 的 AttributeSet，于是 GE 也能直接推秤。
 	 */
 	class TLWCORE_API FScale
 	{
 	public:
 		explicit FScale(int32 InInitialValue = 0);
+		explicit FScale(TSharedPtr<IScaleState> InState);
 
 		int32 GetValue() const;
-		/** 直接设值（开秤 / 重打本场），内部 Clamp */
+		/** 直接设值（开秤 / 重打本场），内部按端值钳位 */
 		void SetValue(int32 InValue);
 
-		/** 按推动者推若干格：玩家 +Amount、对手 −Amount。返回实际生效的格数（非负，已在端值处截断） */
+		/** 按推动者推若干格：玩家 +Amount、对手 −Amount。返回实际生效格数（非负，已截断） */
 		int32 Push(EFaction Pusher, int32 Amount);
 
 		bool IsDecided() const;
-		/** 未分胜负时返回 EMatchResult::InProgress */
 		EMatchResult GetWinner() const;
 
 		static int32 ClampValue(int32 InValue);
 
+		/** 取底层端口（测试/表现层查真实来源用） */
+		const TSharedPtr<IScaleState>& GetState() const { return State; }
+
 	private:
-		int32 Value = 0;
+		TSharedPtr<IScaleState> State;
 	};
 }

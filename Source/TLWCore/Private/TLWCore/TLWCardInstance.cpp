@@ -11,6 +11,11 @@ namespace TLW
 
 	int32 FCardInstance::GetPowerScore() const { return GetAttack() + GetHealth(); }
 
+	void FCardInstance::SnapshotStats()
+	{
+		Stats = MakeShared<FPlainCardStats>(GetAttack(), GetHealth(), GetShield());
+	}
+
 	FDamageOutcome FCardInstance::ApplyDamage(int32 Amount)
 	{
 		if (!Stats.IsValid())
@@ -36,7 +41,7 @@ namespace TLW
 		}
 	}
 
-	void FCardInstance::ResetForPlay(const FCardDefinition& InDefinition, EFaction InOwner, int32 InInstanceId, ICardStatsFactory* StatsFactory)
+	void FCardInstance::ResetForPlay(const FCardDefinition& InDefinition, EFaction InOwner, int32 InInstanceId, IMatchValueFactory* StatsFactory)
 	{
 		Definition = InDefinition;
 		Owner = InOwner;

@@ -35,8 +35,8 @@ namespace TLW
 	{
 		OutPlays.Reset();
 
-		// 在副本上按真实出牌逻辑推演，避免把规则抄第二份
-		FCombatState Simulation = State;
+		// 模拟副本：端口全部换成内存快照，推演不能花掉真实能量/伤害真实卡牌
+		FCombatState Simulation = State.MakeSimulationCopy();
 		FTurnEngine Engine(Simulation, nullptr);
 
 		for (int32 Step = 0; Step < Rules::HandLimit; ++Step)

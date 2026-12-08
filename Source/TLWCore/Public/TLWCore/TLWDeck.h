@@ -18,7 +18,7 @@ namespace TLW
 		EFaction OwnerSide = EFaction::Player;
 
 		/** 数值来源工厂：游戏里由 GAS 提供，测试留空即用内存实现 */
-		ICardStatsFactory* StatsFactory = nullptr;
+		IMatchValueFactory* StatsFactory = nullptr;
 
 		void Initialize(const TArray<FCardDefinition>& Definitions, int32 InSeed);
 

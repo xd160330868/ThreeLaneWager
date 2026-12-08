@@ -5,21 +5,55 @@ namespace TLW
 	void FFactionState::Initialize(EFaction InSide, int32 InMaxEnergy, const TArray<FCardDefinition>& DeckDefinitions, int32 InSeed)
 	{
 		Side = InSide;
-		MaxEnergy = InMaxEnergy;
-		Energy = 0;
-
 		Hand.Reset();
+
+		if (!Pool.IsValid())
+		{
+			Pool = MakeShared<FPlainResourcePool>(InMaxEnergy);
+		}
 
 		Deck.OwnerSide = InSide;
 		Deck.Initialize(DeckDefinitions, InSeed);
 	}
 
+	void FFactionState::SetResourcePool(TSharedPtr<IResourcePool> InPool)
+	{
+		if (InPool.IsValid())
+		{
+			Pool = InPool;
+		}
+	}
+
 	void FFactionState::BeginTurn(bool bDrawCard)
 	{
-		Energy = MaxEnergy;
+		if (Pool.IsValid())
+		{
+			Pool->ResetToMax();
+		}
 		if (bDrawCard)
 		{
 			DrawCards(Rules::DrawPerTurn);
+		}
+	}
+
+	int32 FFactionState::GetEnergy() const { return Pool.IsValid() ? Pool->GetEnergy() : 0; }
+	int32 FFactionState::GetMaxEnergy() const { return Pool.IsValid() ? Pool->GetMaxEnergy() : 0; }
+
+	void FFactionState::SetEnergy(int32 Value)
+	{
+		if (Pool.IsValid())
+		{
+			Pool->SetEnergy(Value);
+		}
+	}
+
+	bool FFactionState::CanAfford(int32 Cost) const { return Pool.IsValid() && Pool->CanAfford(Cost); }
+
+	void FFactionState::SpendEnergy(int32 Amount)
+	{
+		if (Pool.IsValid())
+		{
+			Pool->Spend(Amount);
 		}
 	}
 
@@ -36,7 +70,6 @@ namespace TLW
 
 			if (!Hand.AddCard(Card))
 			{
-				// 手牌已满：抽到的牌直接进弃牌堆，不算「进了手」
 				Deck.Discard(Card);
 				continue;
 			}
@@ -45,19 +78,12 @@ namespace TLW
 		return DrawnIntoHand;
 	}
 
-	bool FFactionState::CanAfford(int32 Cost) const
-	{
-		return Cost >= 0 && Energy >= Cost;
-	}
-
-	void FFactionState::SpendEnergy(int32 Amount)
-	{
-		Energy = FMath::Max(0, Energy - Amount);
-	}
-
 	void FFactionState::Reset()
 	{
-		Energy = 0;
+		if (Pool.IsValid())
+		{
+			Pool->SetEnergy(0);
+		}
 		Hand.Reset();
 		Deck.Reset();
 	}

@@ -1,10 +1,12 @@
 #include "CoreMinimal.h"
 #include "Misc/AutomationTest.h"
 
+#include "TLWAbilities/TLWGasCardStats.h"
 #include "TLWCore/TLWCombatState.h"
 #include "TLWRules/TLWAttackResolver.h"
 #include "TLWRules/TLWDamageResolver.h"
 #include "TLWTestFixtures.h"
+#include "TLWWorldFixture.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -17,9 +19,13 @@ bool FTLWSpec_02_DamageAndScale::RunTest(const FString& Parameters)
 {
 	using namespace TLW;
 
+	// 迁到 GAS：伤害结算的实现在 AttributeSet 里，规则层只管流程
+	Test::FWorldFixture Fixture;
+	FGasStatsFactory StatsFactory(Fixture.Get());
+
 	{
 		FCardInstance Card;
-		Card.ResetForPlay(Test::MakeCard(TEXT("Shield2"), 3, 1, 6, false, 2), EFaction::Player, 1);
+		Card.ResetForPlay(Test::MakeCard(TEXT("Shield2"), 3, 1, 6, false, 2), EFaction::Player, 1, &StatsFactory);
 
 		const FDamageResult Hit3 = FDamageResolver::ApplyToCard(Card, 3);
 		TestEqual(TEXT("护盾 2 吃掉 2 点"), Hit3.ShieldAbsorbed, 2);
@@ -32,7 +38,7 @@ bool FTLWSpec_02_DamageAndScale::RunTest(const FString& Parameters)
 
 	{
 		FCardInstance Card;
-		Card.ResetForPlay(Test::MakeCard(TEXT("Frailty"), 1, 1, 2, false, 1), EFaction::Player, 2);
+		Card.ResetForPlay(Test::MakeCard(TEXT("Frailty"), 1, 1, 2, false, 1), EFaction::Player, 2, &StatsFactory);
 
 		const FDamageResult Hit5 = FDamageResolver::ApplyToCard(Card, 5);
 		TestEqual(TEXT("护盾吃 1 点"), Hit5.ShieldAbsorbed, 1);
@@ -44,22 +50,22 @@ bool FTLWSpec_02_DamageAndScale::RunTest(const FString& Parameters)
 
 	{
 		FCardInstance Card;
-		Card.ResetForPlay(Test::MakeCard(TEXT("Tough"), 3, 3, 4, false, 0), EFaction::Player, 3);
+		Card.ResetForPlay(Test::MakeCard(TEXT("Tough"), 3, 3, 4, false, 0), EFaction::Player, 3, &StatsFactory);
 		const FDamageResult Zero = FDamageResolver::ApplyToCard(Card, 0);
 		TestEqual(TEXT("0 点伤害什么都不做"), Zero.Overflow + Zero.HealthLost + Zero.ShieldAbsorbed, 0);
 		TestEqual(TEXT("生命不变"), Card.GetHealth(), 4);
 	}
 
 	FCombatState State;
-	State.InitializeMatch(0, TArray<FCardDefinition>(), Rules::PlayerMaxEnergy, TArray<FCardDefinition>(), 3, 9);
+	State.InitializeMatch(0, TArray<FCardDefinition>(), Rules::PlayerMaxEnergy, TArray<FCardDefinition>(), 3, 9, &StatsFactory);
 	State.SetPhase(EMatchPhase::AttackPhase);
 
 	// 左路空 → 全额推秤；中路 3 攻打 2/2 → 溢出 1；右路 4 攻打护盾 3 + 生命 3 → 溢出 1
-	Test::PlaceCard(State, EFaction::Player, ELane::Left, Test::MakeCard(TEXT("P_Left"), 2, 4, 2));
-	Test::PlaceCard(State, EFaction::Player, ELane::Middle, Test::MakeCard(TEXT("P_Mid"), 2, 3, 2));
-	Test::PlaceCard(State, EFaction::Player, ELane::Right, Test::MakeCard(TEXT("P_Right"), 3, 4, 2));
-	Test::PlaceCard(State, EFaction::Opponent, ELane::Middle, Test::MakeCard(TEXT("O_Mid"), 2, 2, 2));
-	Test::PlaceCard(State, EFaction::Opponent, ELane::Right, Test::MakeCard(TEXT("O_Right"), 3, 2, 3, false, 3));
+	Test::PlaceCard(State, EFaction::Player, ELane::Left, Test::MakeCard(TEXT("P_Left"), 2, 4, 2), &StatsFactory);
+	Test::PlaceCard(State, EFaction::Player, ELane::Middle, Test::MakeCard(TEXT("P_Mid"), 2, 3, 2), &StatsFactory);
+	Test::PlaceCard(State, EFaction::Player, ELane::Right, Test::MakeCard(TEXT("P_Right"), 3, 4, 2), &StatsFactory);
+	Test::PlaceCard(State, EFaction::Opponent, ELane::Middle, Test::MakeCard(TEXT("O_Mid"), 2, 2, 2), &StatsFactory);
+	Test::PlaceCard(State, EFaction::Opponent, ELane::Right, Test::MakeCard(TEXT("O_Right"), 3, 2, 3, false, 3), &StatsFactory);
 
 	const FAttackPhaseResult Phase = FAttackResolver::ResolveAttackPhase(State, EFaction::Player);
 	TestEqual(TEXT("三路都有结算记录"), Phase.Steps.Num(), 3);

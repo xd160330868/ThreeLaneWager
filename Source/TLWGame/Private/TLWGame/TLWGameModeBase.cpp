@@ -98,7 +98,7 @@ int32 ATLWGameModeBase::GetScaleValue() const
 int32 ATLWGameModeBase::GetPlayerEnergy() const
 {
 	TLW::FMatch* Match = const_cast<TLW::FSession&>(Session).GetMatch();
-	return (Match != nullptr) ? Match->GetState().GetFaction(TLW::EFaction::Player).Energy : 0;
+	return (Match != nullptr) ? Match->GetState().GetFaction(TLW::EFaction::Player).GetEnergy() : 0;
 }
 
 int32 ATLWGameModeBase::GetPlayerHandSize() const

@@ -70,7 +70,7 @@ namespace TLW
 					break;
 				}
 
-				const int32 RemainingEnergy = Faction.Energy - Definition.Cost;
+				const int32 RemainingEnergy = Faction.GetEnergy() - Definition.Cost;
 				const int32 Cheapest = CheapestOtherCost(Faction.Hand, HandIndex);
 				Candidate.WastedEnergy = (RemainingEnergy > 0 && RemainingEnergy < Cheapest) ? RemainingEnergy : 0;
 

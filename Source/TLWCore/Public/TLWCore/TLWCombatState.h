@@ -26,7 +26,7 @@ namespace TLW
 			const TArray<FCardDefinition>& OpponentDeck,
 			int32 InOpponentMaxEnergy,
 			int32 InSeed,
-			ICardStatsFactory* StatsFactory = nullptr);
+			IMatchValueFactory* StatsFactory = nullptr);
 
 		FBoard& GetBoard();
 		const FBoard& GetBoard() const;
@@ -51,6 +51,12 @@ namespace TLW
 		EOpponentRule GetOpponentRule() const;
 		void SetOpponentRule(EOpponentRule InRule);
 		int32 GetSeed() const;
+
+		/**
+		 * 造一份用于推演的副本：棋盘/手牌/牌库都复制，
+		 * 但能量与卡牌数值换成**内存快照**——推演绝不能动真实的 GAS 属性。
+		 */
+		FCombatState MakeSimulationCopy() const;
 
 		void Reset();
 

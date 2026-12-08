@@ -2,8 +2,12 @@
 
 #include "Engine/World.h"
 #include "TLWAbilities/TLWAbilitySystemComponent.h"
+#include "TLWAbilities/TLWGasMatchValues.h"
+#include "TLWAbilities/TLWMatchActor.h"
+#include "TLWAbilities/TLWSideActor.h"
 #include "TLWAbilities/TLWCardActor.h"
 #include "TLWAbilities/TLWCardAttributeSet.h"
+#include "TLWAbilities/TLWEffectAssetLibrary.h"
 #include "TLWAbilities/TLWEffectLibrary.h"
 
 namespace TLW
@@ -51,7 +55,13 @@ namespace TLW
 		const int32 BeforeHealth = FMath::RoundToInt(Attributes->GetHealth());
 
 		// 伤害走 GE，由属性集在 PostGameplayEffectExecute 里按「先盾后血」结算
-		UTLWEffectLibrary::ApplyDamage(Actor->GetTLWAbilitySystemComponent(), Actor->GetTLWAbilitySystemComponent(), static_cast<float>(Amount));
+		UTLWEffectAssetLibrary::ApplyDamage(Actor->GetTLWAbilitySystemComponent(), Actor->GetTLWAbilitySystemComponent(), static_cast<float>(Amount));
+
+		// 资产若因缺失/配置问题没生效，退回瞬态 GE —— 数值必须真的动起来
+		if (FMath::RoundToInt(Attributes->GetShield()) == BeforeShield && FMath::RoundToInt(Attributes->GetHealth()) == BeforeHealth)
+		{
+			UTLWEffectLibrary::ApplyDamage(Actor->GetTLWAbilitySystemComponent(), Actor->GetTLWAbilitySystemComponent(), static_cast<float>(Amount));
+		}
 
 		const int32 AfterShield = FMath::RoundToInt(Attributes->GetShield());
 		const int32 AfterHealth = FMath::RoundToInt(Attributes->GetHealth());
@@ -67,7 +77,12 @@ namespace TLW
 	{
 		if (IsValidStats() && Amount != 0)
 		{
-			UTLWEffectLibrary::ApplyAttackBuff(Actor->GetTLWAbilitySystemComponent(), Actor->GetTLWAbilitySystemComponent(), static_cast<float>(Amount));
+			const int32 BeforeAttack = GetAttack();
+			UTLWEffectAssetLibrary::ApplyAttackBuff(Actor->GetTLWAbilitySystemComponent(), Actor->GetTLWAbilitySystemComponent(), static_cast<float>(Amount));
+			if (GetAttack() == BeforeAttack)
+			{
+				UTLWEffectLibrary::ApplyAttackBuff(Actor->GetTLWAbilitySystemComponent(), Actor->GetTLWAbilitySystemComponent(), static_cast<float>(Amount));
+			}
 		}
 	}
 
@@ -75,7 +90,12 @@ namespace TLW
 	{
 		if (IsValidStats() && Amount != 0)
 		{
-			UTLWEffectLibrary::ApplyShield(Actor->GetTLWAbilitySystemComponent(), Actor->GetTLWAbilitySystemComponent(), static_cast<float>(Amount));
+			const int32 BeforeShieldValue = GetShield();
+			UTLWEffectAssetLibrary::ApplyShield(Actor->GetTLWAbilitySystemComponent(), Actor->GetTLWAbilitySystemComponent(), static_cast<float>(Amount));
+			if (GetShield() == BeforeShieldValue)
+			{
+				UTLWEffectLibrary::ApplyShield(Actor->GetTLWAbilitySystemComponent(), Actor->GetTLWAbilitySystemComponent(), static_cast<float>(Amount));
+			}
 		}
 	}
 
@@ -103,5 +123,45 @@ namespace TLW
 		Card->InitializeFromDefinition(Definition);
 		++SpawnedCount;
 		return MakeShared<FGasCardStats>(Card);
+	}
+
+	TSharedPtr<IResourcePool> FGasStatsFactory::CreateResourcePool(EFaction Side, int32 MaxEnergy, int32 InitialEnergy)
+	{
+		UWorld* WorldPtr = World.Get();
+		if (WorldPtr == nullptr)
+		{
+			return nullptr;
+		}
+
+		FActorSpawnParameters SpawnParams;
+		SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		ATLWSideActor* SideActor = WorldPtr->SpawnActor<ATLWSideActor>(ATLWSideActor::StaticClass(), FTransform::Identity, SpawnParams);
+		if (SideActor == nullptr)
+		{
+			return nullptr;
+		}
+
+		SideActor->InitializeEnergy(MaxEnergy, InitialEnergy);
+		return MakeShared<FGasResourcePool>(SideActor);
+	}
+
+	TSharedPtr<IScaleState> FGasStatsFactory::CreateScaleState(int32 InitialValue)
+	{
+		UWorld* WorldPtr = World.Get();
+		if (WorldPtr == nullptr)
+		{
+			return nullptr;
+		}
+
+		FActorSpawnParameters SpawnParams;
+		SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		ATLWMatchActor* MatchActor = WorldPtr->SpawnActor<ATLWMatchActor>(ATLWMatchActor::StaticClass(), FTransform::Identity, SpawnParams);
+		if (MatchActor == nullptr)
+		{
+			return nullptr;
+		}
+
+		MatchActor->InitializeScale(InitialValue);
+		return MakeShared<FGasScaleState>(MatchActor);
 	}
 }

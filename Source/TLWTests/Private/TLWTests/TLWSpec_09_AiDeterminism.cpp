@@ -3,7 +3,11 @@
 
 #include "TLWContent/TLWAiPolicy.h"
 #include "TLWCore/TLWCombatState.h"
+#include "TLWAbilities/TLWGasCardStats.h"
+#include "TLWAbilities/TLWGasCardStats.h"
 #include "TLWTestFixtures.h"
+#include "TLWWorldFixture.h"
+#include "TLWWorldFixture.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -14,24 +18,24 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FTLWSpec_09_AiDeterminism, "ThreeLaneWager.Day2
 
 namespace
 {
-	TLW::FCombatState MakeAiState()
+	TLW::FCombatState MakeAiState(TLW::IMatchValueFactory* StatsFactory)
 	{
 		using namespace TLW;
 
 		FCombatState State;
-		State.InitializeMatch(0, TArray<FCardDefinition>(), Rules::PlayerMaxEnergy, TArray<FCardDefinition>(), 4, 99);
+		State.InitializeMatch(0, TArray<FCardDefinition>(), Rules::PlayerMaxEnergy, TArray<FCardDefinition>(), 4, 99, StatsFactory);
 		State.SetPhase(EMatchPhase::MainPhase);
 		State.SetSideToAct(EFaction::Opponent);
 
 		FFactionState& Ai = State.GetFaction(EFaction::Opponent);
-		Ai.Energy = 4;
+		Ai.SetEnergy(4);
 
 		FCardInstance Charger;
-		Charger.ResetForPlay(Test::MakeCard(TEXT("Charger"), 1, 2, 2, true), EFaction::Opponent, 901);
+		Charger.ResetForPlay(Test::MakeCard(TEXT("Charger"), 1, 2, 2, true), EFaction::Opponent, 901, StatsFactory);
 		Ai.Hand.AddCard(Charger);
 
 		FCardInstance Bruiser;
-		Bruiser.ResetForPlay(Test::MakeCard(TEXT("Bruiser"), 3, 3, 4), EFaction::Opponent, 902);
+		Bruiser.ResetForPlay(Test::MakeCard(TEXT("Bruiser"), 3, 3, 4), EFaction::Opponent, 902, StatsFactory);
 		Ai.Hand.AddCard(Bruiser);
 
 		FCardInstance BoltCard;
@@ -40,10 +44,10 @@ namespace
 		BoltDefinition.Effect = EEffectKind::DamageEnemyMinion;
 		BoltDefinition.EffectMagnitude = 3;
 		BoltDefinition.TargetKind = ETargetKind::EnemyMinion;
-		BoltCard.ResetForPlay(BoltDefinition, EFaction::Opponent, 903);
+		BoltCard.ResetForPlay(BoltDefinition, EFaction::Opponent, 903, StatsFactory);
 		Ai.Hand.AddCard(BoltCard);
 
-		Test::PlaceCard(State, EFaction::Player, ELane::Left, Test::MakeCard(TEXT("PlayerWall"), 1, 1, 4));
+		Test::PlaceCard(State, EFaction::Player, ELane::Left, Test::MakeCard(TEXT("PlayerWall"), 1, 1, 4), StatsFactory);
 		return State;
 	}
 }
@@ -52,7 +56,11 @@ bool FTLWSpec_09_AiDeterminism::RunTest(const FString& Parameters)
 {
 	using namespace TLW;
 
-	const FCombatState State = MakeAiState();
+	// 迁到 GAS：卡牌数值来自 AttributeSet，规则层只管流程
+	Test::FWorldFixture Fixture;
+	FGasStatsFactory StatsFactory(Fixture.Get());
+
+	const FCombatState State = MakeAiState(&StatsFactory);
 
 	FAiWeights Weights;
 	Weights.Aggression = 0.9f;

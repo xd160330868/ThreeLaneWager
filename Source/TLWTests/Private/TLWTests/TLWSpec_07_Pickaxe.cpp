@@ -4,7 +4,9 @@
 #include "TLWContent/TLWOpponentRules.h"
 #include "TLWCore/TLWCombatState.h"
 #include "TLWRules/TLWTurnEngine.h"
+#include "TLWAbilities/TLWGasCardStats.h"
 #include "TLWTestFixtures.h"
+#include "TLWWorldFixture.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -17,13 +19,17 @@ bool FTLWSpec_07_Pickaxe::RunTest(const FString& Parameters)
 {
 	using namespace TLW;
 
+	// 迁到 GAS：卡牌数值来自 AttributeSet，规则层只管流程
+	Test::FWorldFixture Fixture;
+	FGasStatsFactory StatsFactory(Fixture.Get());
+
 	FPickaxeRule Rule;
 
 	FCombatState State;
-	State.InitializeMatch(0, TArray<FCardDefinition>(), Rules::PlayerMaxEnergy, TArray<FCardDefinition>(), 3, 1);
-	Test::PlaceCard(State, EFaction::Player, ELane::Left, Test::MakeCard(TEXT("A"), 1, 1, 3));
-	Test::PlaceCard(State, EFaction::Player, ELane::Middle, Test::MakeCard(TEXT("B"), 3, 3, 4));
-	Test::PlaceCard(State, EFaction::Player, ELane::Right, Test::MakeCard(TEXT("C"), 2, 2, 4));
+	State.InitializeMatch(0, TArray<FCardDefinition>(), Rules::PlayerMaxEnergy, TArray<FCardDefinition>(), 3, 1, &StatsFactory);
+	Test::PlaceCard(State, EFaction::Player, ELane::Left, Test::MakeCard(TEXT("A"), 1, 1, 3), &StatsFactory);
+	Test::PlaceCard(State, EFaction::Player, ELane::Middle, Test::MakeCard(TEXT("B"), 3, 3, 4), &StatsFactory);
+	Test::PlaceCard(State, EFaction::Player, ELane::Right, Test::MakeCard(TEXT("C"), 2, 2, 4), &StatsFactory);
 
 	Rule.OnOpponentTurnEnd(State, 1);
 	TestTrue(TEXT("奇数对手回合不触发"), State.GetBoard().GetCard(EFaction::Player, ELane::Middle) != nullptr);
@@ -33,19 +39,19 @@ bool FTLWSpec_07_Pickaxe::RunTest(const FString& Parameters)
 	TestTrue(TEXT("其余两路不受影响"), State.GetBoard().GetCard(EFaction::Player, ELane::Left) != nullptr && State.GetBoard().GetCard(EFaction::Player, ELane::Right) != nullptr);
 
 	FCombatState Tie;
-	Tie.InitializeMatch(0, TArray<FCardDefinition>(), Rules::PlayerMaxEnergy, TArray<FCardDefinition>(), 3, 2);
-	Test::PlaceCard(Tie, EFaction::Player, ELane::Left, Test::MakeCard(TEXT("Tie1"), 1, 2, 3));
-	Test::PlaceCard(Tie, EFaction::Player, ELane::Middle, Test::MakeCard(TEXT("Tie2"), 1, 1, 4));
+	Tie.InitializeMatch(0, TArray<FCardDefinition>(), Rules::PlayerMaxEnergy, TArray<FCardDefinition>(), 3, 2, &StatsFactory);
+	Test::PlaceCard(Tie, EFaction::Player, ELane::Left, Test::MakeCard(TEXT("Tie1"), 1, 2, 3), &StatsFactory);
+	Test::PlaceCard(Tie, EFaction::Player, ELane::Middle, Test::MakeCard(TEXT("Tie2"), 1, 1, 4), &StatsFactory);
 	Rule.OnOpponentTurnEnd(Tie, 2);
 	TestTrue(TEXT("并列（都是 5）取最左"), Tie.GetBoard().GetCard(EFaction::Player, ELane::Left) == nullptr);
 	TestTrue(TEXT("并列时中路保留"), Tie.GetBoard().GetCard(EFaction::Player, ELane::Middle) != nullptr);
 
 	// 端到端：钩子挂在回合引擎上，第 2 个对手回合自然触发
 	FCombatState Live;
-	Live.InitializeMatch(0, TArray<FCardDefinition>(), Rules::PlayerMaxEnergy, TArray<FCardDefinition>(), 3, 3);
+	Live.InitializeMatch(0, TArray<FCardDefinition>(), Rules::PlayerMaxEnergy, TArray<FCardDefinition>(), 3, 3, &StatsFactory);
 	FTurnEngine Engine(Live, &Rule);
 	Engine.StartMatch();
-	Test::PlaceCard(Live, EFaction::Player, ELane::Middle, Test::MakeCard(TEXT("Big"), 3, 3, 4));
+	Test::PlaceCard(Live, EFaction::Player, ELane::Middle, Test::MakeCard(TEXT("Big"), 3, 3, 4), &StatsFactory);
 
 	Engine.EndTurn(EFaction::Player);
 	Engine.EndTurn(EFaction::Opponent);

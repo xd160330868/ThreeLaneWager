@@ -3,7 +3,9 @@
 
 #include "TLWCore/TLWCombatState.h"
 #include "TLWRules/TLWTurnEngine.h"
+#include "TLWAbilities/TLWGasCardStats.h"
 #include "TLWTestFixtures.h"
+#include "TLWWorldFixture.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -16,17 +18,21 @@ bool FTLWSpec_04_Charge::RunTest(const FString& Parameters)
 {
 	using namespace TLW;
 
+	// 迁到 GAS：卡牌数值来自 AttributeSet，规则层只管流程
+	Test::FWorldFixture Fixture;
+	FGasStatsFactory StatsFactory(Fixture.Get());
+
 	FCombatState State;
-	State.InitializeMatch(0, TArray<FCardDefinition>(), Rules::PlayerMaxEnergy, TArray<FCardDefinition>(), 3, 7);
+	State.InitializeMatch(0, TArray<FCardDefinition>(), Rules::PlayerMaxEnergy, TArray<FCardDefinition>(), 3, 7, &StatsFactory);
 	FTurnEngine Engine(State, nullptr);
 	Engine.StartMatch();
 
 	FCardInstance ChargeCard;
-	ChargeCard.ResetForPlay(Test::MakeCard(TEXT("Charger"), 1, 2, 1, true), EFaction::Player, 501);
+	ChargeCard.ResetForPlay(Test::MakeCard(TEXT("Charger"), 1, 2, 1, true), EFaction::Player, 501, &StatsFactory);
 	State.GetFaction(EFaction::Player).Hand.AddCard(ChargeCard);
 
 	FCardInstance VanillaCard;
-	VanillaCard.ResetForPlay(Test::MakeCard(TEXT("Vanilla"), 1, 2, 3, false), EFaction::Player, 502);
+	VanillaCard.ResetForPlay(Test::MakeCard(TEXT("Vanilla"), 1, 2, 3, false), EFaction::Player, 502, &StatsFactory);
 	State.GetFaction(EFaction::Player).Hand.AddCard(VanillaCard);
 
 	TestTrue(TEXT("冲锋牌可以落在左路"), Engine.TryPlayCard(EFaction::Player, FPlayRequest(0, ELane::Left)) == EPlayRejection::None);

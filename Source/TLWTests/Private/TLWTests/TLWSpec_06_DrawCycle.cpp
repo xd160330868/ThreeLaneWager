@@ -75,7 +75,7 @@ bool FTLWSpec_06_DrawCycle::RunTest(const FString& Parameters)
 	TestEqual(TEXT("溢出的 4 张进弃牌堆"), Faction.Deck.NumDiscardPile(), 4);
 
 	Faction.BeginTurn();
-	TestEqual(TEXT("回合开始重置能量为上限"), Faction.Energy, Rules::PlayerMaxEnergy);
+	TestEqual(TEXT("回合开始重置能量为上限"), Faction.GetEnergy(), Rules::PlayerMaxEnergy);
 	TestEqual(TEXT("回合开始抽 1 张，但手牌已满 → 手牌仍 6"), Faction.Hand.Num(), Rules::HandLimit);
 
 	FDeck SeededA;

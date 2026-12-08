@@ -20,13 +20,13 @@ namespace TLW
 			return Definition;
 		}
 
-		void PlaceCard(FCombatState& State, EFaction Side, ELane Lane, const FCardDefinition& Definition, bool bReadyToAttack)
+		void PlaceCard(FCombatState& State, EFaction Side, ELane Lane, const FCardDefinition& Definition, IMatchValueFactory* StatsFactory, bool bReadyToAttack)
 		{
 			// 测试局面的实例号与真实对局隔开，避免断言里出现"恰好对上"的巧合
 			static int32 NextTestInstanceId = 1000;
 
 			FCardInstance Card;
-			Card.ResetForPlay(Definition, Side, NextTestInstanceId++);
+			Card.ResetForPlay(Definition, Side, NextTestInstanceId++, StatsFactory);
 			Card.bSummoningSick = !bReadyToAttack;
 			State.GetBoard().Place(Side, Lane, Card);
 		}

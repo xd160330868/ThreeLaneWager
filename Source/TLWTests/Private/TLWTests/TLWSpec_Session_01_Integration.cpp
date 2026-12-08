@@ -6,7 +6,9 @@
 #include "TLWCore/TLWCombatState.h"
 #include "TLWRules/TLWMatch.h"
 #include "TLWTestCardLibrary.h"
+#include "TLWAbilities/TLWGasCardStats.h"
 #include "TLWTestFixtures.h"
+#include "TLWWorldFixture.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -59,11 +61,15 @@ bool FTLWSpec_Session_Integration::RunTest(const FString& Parameters)
 {
 	using namespace TLW;
 
+	// 迁到 GAS：整条「开局 → 出牌 → AI 回合」链路跑在 AttributeSet 上
+	Test::FWorldFixture Fixture;
+	FGasStatsFactory StatsFactory(Fixture.Get());
+
 	Test::FInMemoryCardLibrary Library;
 	BuildLibrary(Library);
 
 	FSession Session;
-	TestTrue(TEXT("按种子开新一轮"), Session.StartNewRun(Library, 2024));
+	TestTrue(TEXT("按种子开新一轮"), Session.StartNewRun(Library, 2024, &StatsFactory));
 	TestTrue(TEXT("第 1 场已开局"), Session.IsMatchActive());
 	TestTrue(TEXT("当前人格是第 1 场的"), Session.GetCurrentOpponent() != nullptr && Session.GetCurrentOpponent()->Id == TEXT("First"));
 
@@ -115,6 +121,9 @@ bool FTLWSpec_Session_Integration::RunTest(const FString& Parameters)
 	Session.GetRunState()->RegisterMatchLoss();
 	Session.GetRunState()->RegisterMatchLoss();
 	TestTrue(TEXT("灯尽后本轮结束"), Session.IsRunOver());
+
+	// 证明整条链路真的用 GAS 造过数值
+	TestTrue(TEXT("整轮里有卡牌数值由 GAS 工厂生成"), StatsFactory.GetSpawnedCount() > 0);
 
 	return true;
 }

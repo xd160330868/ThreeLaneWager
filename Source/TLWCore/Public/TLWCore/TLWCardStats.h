@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "TLWCore/TLWCardDefinition.h"
+#include "TLWCore/TLWMatchValues.h"
 
 namespace TLW
 {
@@ -58,13 +59,21 @@ namespace TLW
 	};
 
 	/**
-	 * 造数值的工厂。规则层在抽牌/生成卡实例时用它，
+	 * 数值工厂：卡牌属性、能量池、刻度秤都由它造。
+	 * 游戏里由 GAS 实现（各自指向 AttributeSet），为空时规则层回落到内存实现，
 	 * 于是「权威在 GAS」与「规则可单测」能同时成立。
 	 */
-	class TLWCORE_API ICardStatsFactory
+	class TLWCORE_API IMatchValueFactory
 	{
 	public:
-		virtual ~ICardStatsFactory();
+		virtual ~IMatchValueFactory();
+
 		virtual TSharedPtr<ICardStats> CreateStats(const FCardDefinition& Definition) = 0;
+
+		/** 一方能量池；返回空表示回落到内存实现 */
+		virtual TSharedPtr<IResourcePool> CreateResourcePool(EFaction Side, int32 MaxEnergy, int32 InitialEnergy) { return nullptr; }
+
+		/** 刻度秤；返回空表示回落到内存实现 */
+		virtual TSharedPtr<IScaleState> CreateScaleState(int32 InitialValue) { return nullptr; }
 	};
 }

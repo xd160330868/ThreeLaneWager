@@ -15,4 +15,7 @@ namespace TLWTag
 
 	/** 生命归零，卡牌离场（第 4 节第 4 步） */
 	TLWCORE_API extern FNativeGameplayTag Card_State_Dead;
+
+	/** 效果数值的 SetByCaller 键：GE 资产通用，数值由卡牌数据在运行时给 */
+	TLWCORE_API extern FNativeGameplayTag Data_Magnitude;
 }

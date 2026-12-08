@@ -40,9 +40,9 @@ bool FTLWSpec_05_PlayValidation::RunTest(const FString& Parameters)
 	TestTrue(TEXT("非出牌阶段被拒"), FPlayValidator::Validate(State, EFaction::Player, FPlayRequest(0, ELane::Left)) == EPlayRejection::NotMainPhase);
 	State.SetPhase(EMatchPhase::MainPhase);
 
-	Player.Energy = 1;
+	Player.SetEnergy(1);
 	TestTrue(TEXT("能量不足被拒"), FPlayValidator::Validate(State, EFaction::Player, FPlayRequest(0, ELane::Left)) == EPlayRejection::NotEnoughEnergy);
-	Player.Energy = Rules::PlayerMaxEnergy;
+	Player.SetEnergy(Rules::PlayerMaxEnergy);
 
 	Test::PlaceCard(State, EFaction::Player, ELane::Left, Test::MakeCard(TEXT("Occupied"), 1, 1, 1));
 	TestTrue(TEXT("路已被占用被拒"), FPlayValidator::Validate(State, EFaction::Player, FPlayRequest(0, ELane::Left)) == EPlayRejection::LaneOccupied);

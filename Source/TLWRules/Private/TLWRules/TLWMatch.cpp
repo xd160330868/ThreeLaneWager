@@ -35,7 +35,7 @@ namespace TLW
 		const TArray<FName>& PlayerDeckCardIds,
 		int32 Seed,
 		TUniquePtr<IOpponentRuleHook> InRuleHook,
-		ICardStatsFactory* StatsFactory)
+		IMatchValueFactory* StatsFactory)
 	{
 		TArray<FCardDefinition> PlayerDeck;
 		TArray<FCardDefinition> OpponentDeck;

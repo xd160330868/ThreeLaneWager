@@ -4,7 +4,9 @@
 #include "TLWContent/TLWOpponentRules.h"
 #include "TLWCore/TLWCombatState.h"
 #include "TLWRules/TLWAttackResolver.h"
+#include "TLWAbilities/TLWGasCardStats.h"
 #include "TLWTestFixtures.h"
+#include "TLWWorldFixture.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -17,6 +19,10 @@ bool FTLWSpec_08_Cut::RunTest(const FString& Parameters)
 {
 	using namespace TLW;
 
+	// 迁到 GAS：卡牌数值来自 AttributeSet，规则层只管流程
+	Test::FWorldFixture Fixture;
+	FGasStatsFactory StatsFactory(Fixture.Get());
+
 	FCutRule Rule;
 	FCombatState Probe;
 	TestEqual(TEXT("玩家空路推 3 → 6"), Rule.ModifyEmptyLaneScalePush(Probe, EFaction::Player, 3), 6);
@@ -24,11 +30,11 @@ bool FTLWSpec_08_Cut::RunTest(const FString& Parameters)
 	TestEqual(TEXT("0 推动仍是 0"), Rule.ModifyEmptyLaneScalePush(Probe, EFaction::Player, 0), 0);
 
 	FCombatState State;
-	State.InitializeMatch(0, TArray<FCardDefinition>(), Rules::PlayerMaxEnergy, TArray<FCardDefinition>(), 3, 11);
+	State.InitializeMatch(0, TArray<FCardDefinition>(), Rules::PlayerMaxEnergy, TArray<FCardDefinition>(), 3, 11, &StatsFactory);
 	State.SetPhase(EMatchPhase::AttackPhase);
-	Test::PlaceCard(State, EFaction::Player, ELane::Left, Test::MakeCard(TEXT("Charger"), 1, 3, 2));
-	Test::PlaceCard(State, EFaction::Player, ELane::Middle, Test::MakeCard(TEXT("Overflow"), 2, 3, 2));
-	Test::PlaceCard(State, EFaction::Opponent, ELane::Middle, Test::MakeCard(TEXT("Wall"), 1, 1, 2));
+	Test::PlaceCard(State, EFaction::Player, ELane::Left, Test::MakeCard(TEXT("Charger"), 1, 3, 2), &StatsFactory);
+	Test::PlaceCard(State, EFaction::Player, ELane::Middle, Test::MakeCard(TEXT("Overflow"), 2, 3, 2), &StatsFactory);
+	Test::PlaceCard(State, EFaction::Opponent, ELane::Middle, Test::MakeCard(TEXT("Wall"), 1, 1, 2), &StatsFactory);
 
 	const FAttackPhaseResult Phase = FAttackResolver::ResolveAttackPhase(State, EFaction::Player, &Rule);
 	TestEqual(TEXT("两路各一刀"), Phase.Steps.Num(), 2);
@@ -46,9 +52,9 @@ bool FTLWSpec_08_Cut::RunTest(const FString& Parameters)
 
 	// 同一局面不装钩子：空路只推 3 格，证明翻倍只来自【抽成】
 	FCombatState Plain;
-	Plain.InitializeMatch(0, TArray<FCardDefinition>(), Rules::PlayerMaxEnergy, TArray<FCardDefinition>(), 3, 11);
+	Plain.InitializeMatch(0, TArray<FCardDefinition>(), Rules::PlayerMaxEnergy, TArray<FCardDefinition>(), 3, 11, &StatsFactory);
 	Plain.SetPhase(EMatchPhase::AttackPhase);
-	Test::PlaceCard(Plain, EFaction::Player, ELane::Left, Test::MakeCard(TEXT("Charger"), 1, 3, 2));
+	Test::PlaceCard(Plain, EFaction::Player, ELane::Left, Test::MakeCard(TEXT("Charger"), 1, 3, 2), &StatsFactory);
 	const FAttackPhaseResult NoHook = FAttackResolver::ResolveAttackPhase(Plain, EFaction::Player, nullptr);
 	TestEqual(TEXT("不装钩子时空路只推 3 格"), NoHook.TotalScalePush, 3);
 
