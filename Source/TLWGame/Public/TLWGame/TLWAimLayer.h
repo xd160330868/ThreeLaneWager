@@ -48,6 +48,17 @@ protected:
 private:
 	bool bAiming = false;
 	bool bCurrentValid = false;
+
+	/** 两端都存**桌面绝对坐标**；绘制时再换算到本控件局部空间 */
 	FVector2D FromScreen = FVector2D::ZeroVector;
 	FVector2D ToScreen = FVector2D::ZeroVector;
+
+	/**
+	 * 桌面绝对坐标 → **视口坐标**（本层铺满视口，所以视口坐标就等于本层局部坐标）。
+	 * 不用图层的绝对原点：那个 origin 在「视口内嵌于窗口」时会缺一段偏移，正是箭头整体偏下的来源。
+	 */
+	FVector2D ScreenToLayerLocal(const FVector2D& ScreenPosition) const;
+
+	/** 换算日志只在拖拽开始时打一次，便于核对参考系（绘制是 const，所以可改） */
+	mutable bool bLoggedGeometry = false;
 };

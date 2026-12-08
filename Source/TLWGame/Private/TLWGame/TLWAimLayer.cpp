@@ -1,10 +1,24 @@
 #include "TLWGame/TLWAimLayer.h"
 
+#include "Blueprint/SlateBlueprintLibrary.h"
+#include "Blueprint/WidgetLayoutLibrary.h"
+#include "GameFramework/PlayerController.h"
 #include "Rendering/DrawElements.h"
+
+FVector2D UTLWAimLayer::ScreenToLayerLocal(const FVector2D& ScreenPosition) const
+{
+	// 换算到视口坐标：视口原点与箭头图层原点一致（图层铺满视口），
+	// 而图层几何的绝对原点在「视口内嵌于窗口」时会缺视口顶部那段偏移（箭头整体偏下的原因）。
+	FVector2D PixelPosition = FVector2D::ZeroVector;
+	FVector2D ViewportPosition = FVector2D::ZeroVector;
+	USlateBlueprintLibrary::AbsoluteToViewport(this, ScreenPosition, PixelPosition, ViewportPosition);
+	return ViewportPosition;
+}
 
 void UTLWAimLayer::BeginAim(const FVector2D& FromScreenPosition)
 {
 	bAiming = true;
+	bLoggedGeometry = false;
 	FromScreen = FromScreenPosition;
 	ToScreen = FromScreenPosition;
 	bCurrentValid = false;
@@ -40,9 +54,20 @@ int32 UTLWAimLayer::NativePaint(const FPaintArgs& Args, const FGeometry& Allotte
 		return ResultLayer;
 	}
 
-	// 屏幕坐标 → 本层局部坐标
-	const FVector2D LocalFrom = AllottedGeometry.AbsoluteToLocal(FromScreen);
-	const FVector2D LocalTo = AllottedGeometry.AbsoluteToLocal(ToScreen);
+	// 屏幕坐标（桌面绝对）→ 本层局部坐标
+	const FVector2D LocalFrom = ScreenToLayerLocal(FromScreen);
+	const FVector2D LocalTo = ScreenToLayerLocal(ToScreen);
+
+	if (!bLoggedGeometry)
+	{
+		bLoggedGeometry = true;
+		const FVector2D GeoPosition = AllottedGeometry.GetAbsolutePosition();
+		const FVector2D GeoSize = AllottedGeometry.GetAbsoluteSize();
+		UE_LOG(LogTemp, Display, TEXT("TLW 箭头：图层 abs=(%.0f,%.0f) size=(%.0f,%.0f) | 起点 abs=(%.0f,%.0f)→视口=(%.0f,%.0f) | 指针 abs=(%.0f,%.0f)→视口=(%.0f,%.0f)"),
+			GeoPosition.X, GeoPosition.Y, GeoSize.X, GeoSize.Y,
+			FromScreen.X, FromScreen.Y, LocalFrom.X, LocalFrom.Y,
+			ToScreen.X, ToScreen.Y, LocalTo.X, LocalTo.Y);
+	}
 
 	const FLinearColor Color = bCurrentValid ? ValidColor : InvalidColor;
 	const FVector2D Delta = LocalTo - LocalFrom;

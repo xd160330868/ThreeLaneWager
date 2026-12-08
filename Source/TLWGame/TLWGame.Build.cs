@@ -8,7 +8,7 @@ public class TLWGame : ModuleRules
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
 
-		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "UMG" });
-		PrivateDependencyModuleNames.AddRange(new string[] { "TLWCore", "TLWRules", "TLWContent", "TLWData", "TLWAbilities", "TLWSaveLoad", "TLWSaveLoadInGame", "Slate", "SlateCore", "InputCore" });
+		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "UMG", "TLWSaveLoad", "TLWSaveLoadInGame" });
+		PrivateDependencyModuleNames.AddRange(new string[] { "TLWCore", "TLWRules", "TLWContent", "TLWData", "TLWAbilities", "Slate", "SlateCore", "InputCore" });
 	}
 }
