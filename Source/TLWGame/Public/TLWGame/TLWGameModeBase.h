@@ -6,6 +6,7 @@
 #include "TLWGame/TLWBattleWidget.h"
 #include "TLWGame/TLWPileScreenWidget.h"
 #include "TLWSaveLoadInGameSubsystem.h"
+#include "TLWGame/TLWMainMenuWidget.h"
 #include "TLWAbilities/TLWGasCardStats.h"
 #include "TLWContent/TLWSession.h"
 #include "TLWData/TLWCardLibraryDataTable.h"
@@ -80,6 +81,13 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "TLW|UI")
 	TSoftClassPtr<UUserWidget> BattleWidgetClass;
 
+	/** 主界面控件类（默认指向 /Game/UI/WBP_MainMenu；找不到就用运行时兜底布局） */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "TLW|UI")
+	TSoftClassPtr<UUserWidget> MainMenuWidgetClass;
+
+	UPROPERTY(BlueprintReadOnly, Category = "TLW|UI")
+	TObjectPtr<UTLWMainMenuWidget> MainMenuWidget;
+
 	/** 当前显示中的战斗界面 */
 	UPROPERTY(BlueprintReadOnly, Category = "TLW|UI")
 	TObjectPtr<UTLWBattleWidget> BattleWidget;
@@ -97,6 +105,17 @@ public:
 	/** 主界面「继续游戏」：读最近一次自动存档并恢复 */
 	UFUNCTION(BlueprintCallable, Category = "TLW|Save")
 	bool ContinueGame();
+
+	/** 显示主界面（标题 / 开始新游戏 / 继续游戏 / 退出游戏） */
+	UFUNCTION(BlueprintCallable, Category = "TLW|UI")
+	void ShowMainMenu();
+
+	UFUNCTION(BlueprintCallable, Category = "TLW|UI")
+	void HideMainMenu();
+
+	/** 退出游戏 */
+	UFUNCTION(BlueprintCallable, Category = "TLW|UI")
+	void QuitGame();
 
 	/** 主界面「开始新游戏」：先删旧档再开新轮（避免读档读到上一轮） */
 	UFUNCTION(BlueprintCallable, Category = "TLW|Save")
@@ -159,6 +178,10 @@ private:
 	UFUNCTION() void HandlePileScreenClosed();
 	UFUNCTION() void HandlePauseResumeClicked();
 	UFUNCTION() void HandlePauseReloadClicked();
+
+	UFUNCTION() void HandleMainMenuNewGame();
+	UFUNCTION() void HandleMainMenuContinue();
+	UFUNCTION() void HandleMainMenuQuit();
 	UFUNCTION() void HandlePauseMainMenuClicked();
 
 	int32 DraggingHandIndex = INDEX_NONE;

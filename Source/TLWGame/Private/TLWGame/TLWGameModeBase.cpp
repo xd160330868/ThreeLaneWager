@@ -11,6 +11,7 @@
 #include "TLWGame/TLWPileScreenWidget.h"
 #include "TLWGame/TLWHandWidget.h"
 #include "TLWGame/TLWUiTargeting.h"
+#include "Kismet/KismetSystemLibrary.h"
 #include "TLW_SLCodec.h"
 #include "TLWContent/TLWSaveData.h"
 #include "TLWRules/TLWPlayValidator.h"
@@ -43,17 +44,11 @@ void ATLWGameModeBase::BeginPlay()
 {
 	Super::BeginPlay();
 
+	// 进游戏先停在主界面：不自动开局，等玩家点「开始新游戏 / 继续游戏」
 	if (EnsureLibraryLoaded())
 	{
-		// 主界面还没做：有档就自动「继续游戏」，没档就开新局
-		if (HasSave())
-		{
-			ContinueGame();
-		}
-		else
-		{
-			StartNewRun(CurrentSeed);
-		}
+		ShowBattleWidget();
+		ShowMainMenu();
 	}
 }
 
@@ -101,6 +96,76 @@ bool ATLWGameModeBase::AutosaveNow()
 	const bool bSaved = Facade->SaveNow();
 	UE_LOG(LogTemp, Display, TEXT("TLW 存档：自动存档 %s"), bSaved ? TEXT("成功") : TEXT("失败"));
 	return bSaved;
+}
+
+void ATLWGameModeBase::ShowMainMenu()
+{
+	if (MainMenuWidget == nullptr)
+	{
+		// 优先用 WBP_MainMenu；没有就用运行时兜底布局（同一个 C++ 基类）
+		if (MainMenuWidgetClass.IsNull())
+		{
+			MainMenuWidgetClass = TSoftClassPtr<UUserWidget>(FSoftObjectPath(TEXT("/Game/UI/WBP_MainMenu.WBP_MainMenu_C")));
+		}
+
+		UClass* WidgetClass = MainMenuWidgetClass.LoadSynchronous();
+		if (WidgetClass == nullptr)
+		{
+			WidgetClass = UTLWMainMenuWidget::StaticClass();
+		}
+
+		MainMenuWidget = CreateWidget<UTLWMainMenuWidget>(GetWorld(), WidgetClass);
+		if (MainMenuWidget != nullptr)
+		{
+			// 兜底布局必须在加入视口前搭好，否则 Slate 会按空控件树构建
+			MainMenuWidget->EnsureDefaultLayout();
+			MainMenuWidget->OnNewGameRequested.AddDynamic(this, &ATLWGameModeBase::HandleMainMenuNewGame);
+			MainMenuWidget->OnContinueRequested.AddDynamic(this, &ATLWGameModeBase::HandleMainMenuContinue);
+			MainMenuWidget->OnQuitRequested.AddDynamic(this, &ATLWGameModeBase::HandleMainMenuQuit);
+			MainMenuWidget->AddToViewport(10);
+		}
+	}
+
+	if (MainMenuWidget != nullptr)
+	{
+		MainMenuWidget->SetContinueAvailable(HasSave());
+		MainMenuWidget->SetVisibility(ESlateVisibility::Visible);
+		UE_LOG(LogTemp, Display, TEXT("TLW 主界面：显示（可继续=%d）"), HasSave() ? 1 : 0);
+	}
+}
+
+void ATLWGameModeBase::HideMainMenu()
+{
+	if (MainMenuWidget != nullptr)
+	{
+		MainMenuWidget->SetVisibility(ESlateVisibility::Collapsed);
+	}
+}
+
+void ATLWGameModeBase::QuitGame()
+{
+	UKismetSystemLibrary::QuitGame(this, GetWorld() != nullptr ? GetWorld()->GetFirstPlayerController() : nullptr, EQuitPreference::Quit, false);
+}
+
+void ATLWGameModeBase::HandleMainMenuNewGame()
+{
+	HideMainMenu();
+	StartNewGame();
+	RefreshUI();
+}
+
+void ATLWGameModeBase::HandleMainMenuContinue()
+{
+	if (ContinueGame())
+	{
+		HideMainMenu();
+		RefreshUI();
+	}
+}
+
+void ATLWGameModeBase::HandleMainMenuQuit()
+{
+	QuitGame();
 }
 
 bool ATLWGameModeBase::ContinueGame()
