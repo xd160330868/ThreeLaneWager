@@ -1,6 +1,20 @@
 #include "TLWData/TLWOpponentTableRow.h"
 
-#include "TLWData/TLWDataIds.h"
+namespace
+{
+	TLW::EOpponentRule ToCoreOpponentRule(FName RuleId)
+	{
+		if (RuleId == TEXT("Pickaxe"))
+		{
+			return TLW::EOpponentRule::Pickaxe;
+		}
+		if (RuleId == TEXT("Cut"))
+		{
+			return TLW::EOpponentRule::Cut;
+		}
+		return TLW::EOpponentRule::None;
+	}
+}
 
 TLW::FOpponentProfile FTLWOpponentTableRow::ToOpponentProfile() const
 {
@@ -10,7 +24,7 @@ TLW::FOpponentProfile FTLWOpponentTableRow::ToOpponentProfile() const
 	Profile.RulesText = FText::FromString(RulesText);
 	Profile.OpeningScale = OpeningScale;
 	Profile.EnergyPerTurn = EnergyPerTurn;
-	Profile.Rule = TLW::Data::ParseOpponentRule(RuleId);
+	Profile.Rule = ToCoreOpponentRule(RuleId);
 	Profile.DeckCardIds = DeckCardIds;
 
 	Profile.AiWeights.Aggression = Aggression;

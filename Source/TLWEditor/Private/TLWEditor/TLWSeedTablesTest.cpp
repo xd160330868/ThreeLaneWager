@@ -4,6 +4,7 @@
 #include "UObject/Package.h"
 #include "UObject/SavePackage.h"
 #include "Engine/DataTable.h"
+#include "GameplayTagContainer.h"
 #include "HAL/FileManager.h"
 #include "TLWData/TLWCardTableRow.h"
 #include "TLWData/TLWOpponentTableRow.h"
@@ -13,83 +14,80 @@
 
 /**
  * 生成三张数据表资产（第 5.2/5.3/6 节）：DT_Cards 27 行、DT_Opponents 3 行、DT_Rewards 6 行。
- * 内容以本文件的种子表为准，跑一次即可产出可提交的 .uasset；重复跑会覆盖重建。
+ * 卡表按 Category 分两套种子：随从（数值 + 关键字标签）与法术（结构化效果）。
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FTLWEditorSeedTables, "ThreeLaneWager.Editor.01_SeedTables", EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
 
 namespace
 {
-	struct FCardSeed
+	const TCHAR* ChargeTagName = TEXT("Card.Keyword.Charge");
+
+	struct FMinionSeed
 	{
 		const TCHAR* Id;
 		const TCHAR* DisplayName;
 		int32 Cost;
 		int32 Attack;
 		int32 Health;
-		bool bSpell;
-		bool bCharge;
 		int32 Shield;
-		const TCHAR* EffectId;
-		int32 EffectMagnitude;
-		const TCHAR* TargetKindId;
-		const TCHAR* TriggerId;
-		int32 TriggerMagnitude;
+		bool bCharge;
+		bool bStarter;
+		ETLWCardTrigger PassiveTrigger;
+		int32 PassiveMagnitude;
 		const TCHAR* RulesText;
 	};
 
-	const FCardSeed GCardSeeds[] =
+	struct FSpellSeed
 	{
-		// —— 玩家起始 12 张（第 5.2 节）——
-		{ TEXT("Drunk"), TEXT("醉鬼"), 1, 1, 3, false, false, 0, nullptr, 0, nullptr, nullptr, 0, TEXT("") },
-		{ TEXT("Hound"), TEXT("猎犬"), 1, 2, 1, false, true, 0, nullptr, 0, nullptr, nullptr, 0, TEXT("冲锋") },
-		{ TEXT("Thug"), TEXT("打手"), 2, 3, 2, false, false, 0, nullptr, 0, nullptr, nullptr, 0, TEXT("") },
-		{ TEXT("QuickBlade"), TEXT("快刀"), 2, 2, 2, false, true, 0, nullptr, 0, nullptr, nullptr, 0, TEXT("冲锋") },
-		{ TEXT("Veteran"), TEXT("老兵"), 3, 3, 4, false, false, 0, nullptr, 0, nullptr, nullptr, 0, TEXT("") },
-		{ TEXT("Statue"), TEXT("石像"), 3, 1, 6, false, false, 2, nullptr, 0, nullptr, nullptr, 0, TEXT("护盾 2") },
-		{ TEXT("Blacksmith"), TEXT("铁匠"), 2, 2, 3, false, false, 1, nullptr, 0, nullptr, nullptr, 0, TEXT("护盾 1") },
-		{ TEXT("Gambler"), TEXT("赌棍"), 2, 1, 3, false, false, 0, nullptr, 0, nullptr, TEXT("OwnerTurnStart"), 1, TEXT("每个己方回合开始攻击 +1") },
-		{ TEXT("Whetstone"), TEXT("磨刀"), 1, 0, 0, true, false, 0, TEXT("BuffAttack"), 2, TEXT("FriendlyMinion"), nullptr, 0, TEXT("选己方一张牌 攻击 +2（永久）") },
-		{ TEXT("IronWall"), TEXT("铁壁"), 1, 0, 0, true, false, 0, TEXT("GrantShield"), 3, TEXT("FriendlyMinion"), nullptr, 0, TEXT("选己方一张牌 获得护盾 3") },
-		{ TEXT("Trap"), TEXT("陷阱"), 2, 0, 0, true, false, 0, TEXT("DamageEnemyMinion"), 3, TEXT("EnemyMinion"), nullptr, 0, TEXT("选一条有敌方牌的路 对该牌造成 3 点伤害") },
-		{ TEXT("RollTheDice"), TEXT("赌一把"), 1, 0, 0, true, false, 0, TEXT("DrawCards"), 2, TEXT("None"), nullptr, 0, TEXT("抽 2 张") },
-
-		// —— 战后奖励 6 张（第 5.3 节）——
-		{ TEXT("Swordsman"), TEXT("剑客"), 3, 4, 3, false, false, 0, nullptr, 0, nullptr, nullptr, 0, TEXT("") },
-		{ TEXT("ShieldGuard"), TEXT("盾卫"), 2, 1, 5, false, false, 3, nullptr, 0, nullptr, nullptr, 0, TEXT("护盾 3") },
-		{ TEXT("Outlaw"), TEXT("亡命徒"), 1, 3, 1, false, true, 0, nullptr, 0, nullptr, nullptr, 0, TEXT("冲锋") },
-		{ TEXT("FireOil"), TEXT("火油"), 2, 0, 0, true, false, 0, TEXT("DamageEnemyMinion"), 4, TEXT("EnemyMinion"), nullptr, 0, TEXT("选一条有敌方牌的路 对该牌造成 4 点伤害") },
-		{ TEXT("WarBanner"), TEXT("军旗"), 2, 0, 0, true, false, 0, TEXT("BuffAttack"), 1, TEXT("AllFriendlyMinions"), nullptr, 0, TEXT("己方场上所有牌攻击 +1（永久）") },
-		{ TEXT("OldGambler"), TEXT("老赌徒"), 4, 5, 5, false, false, 0, nullptr, 0, nullptr, nullptr, 0, TEXT("") },
-
-		// —— 对手牌组 9 张（第 6.1–6.3 节）——
-		{ TEXT("LedgerApprentice"), TEXT("账房学徒"), 1, 1, 2, false, false, 0, nullptr, 0, nullptr, nullptr, 0, TEXT("") },
-		{ TEXT("LedgerThug"), TEXT("账房打手"), 2, 2, 2, false, false, 0, nullptr, 0, nullptr, nullptr, 0, TEXT("") },
-		{ TEXT("Collector"), TEXT("收款人"), 3, 2, 4, false, false, 0, nullptr, 0, nullptr, nullptr, 0, TEXT("") },
-		{ TEXT("Cleaver"), TEXT("屠刀"), 1, 3, 1, false, false, 0, nullptr, 0, nullptr, nullptr, 0, TEXT("") },
-		{ TEXT("Bull"), TEXT("蛮牛"), 2, 4, 2, false, false, 0, nullptr, 0, nullptr, nullptr, 0, TEXT("") },
-		{ TEXT("Hook"), TEXT("挂钩"), 2, 2, 1, false, true, 0, nullptr, 0, nullptr, nullptr, 0, TEXT("冲锋") },
-		{ TEXT("IronLedger"), TEXT("铁账"), 2, 1, 5, false, false, 0, nullptr, 0, nullptr, nullptr, 0, TEXT("") },
-		{ TEXT("Tapper"), TEXT("抽头"), 3, 2, 6, false, false, 0, nullptr, 0, nullptr, nullptr, 0, TEXT("") },
-		{ TEXT("Chip"), TEXT("筹码"), 1, 1, 3, false, false, 1, nullptr, 0, nullptr, nullptr, 0, TEXT("护盾 1") },
+		const TCHAR* Id;
+		const TCHAR* DisplayName;
+		int32 Cost;
+		bool bStarter;
+		ETLWCardEffectKind Kind;
+		int32 Magnitude;
+		ETLWEffectTargetScope TargetScope;
+		const TCHAR* RulesText;
 	};
 
-	bool IsStarterCard(const TCHAR* Id)
+	const FMinionSeed GMinionSeeds[] =
 	{
-		static const TCHAR* StarterIds[] =
-		{
-			TEXT("Drunk"), TEXT("Hound"), TEXT("Thug"), TEXT("QuickBlade"), TEXT("Veteran"), TEXT("Statue"),
-			TEXT("Blacksmith"), TEXT("Gambler"), TEXT("Whetstone"), TEXT("IronWall"), TEXT("Trap"), TEXT("RollTheDice")
-		};
+		// —— 玩家起始随从（第 5.2 节）——
+		{ TEXT("Drunk"),      TEXT("醉鬼"),   1, 1, 3, 0, false, true,  ETLWCardTrigger::None, 0, TEXT("") },
+		{ TEXT("Hound"),      TEXT("猎犬"),   1, 2, 1, 0, true,  true,  ETLWCardTrigger::None, 0, TEXT("冲锋") },
+		{ TEXT("Thug"),       TEXT("打手"),   2, 3, 2, 0, false, true,  ETLWCardTrigger::None, 0, TEXT("") },
+		{ TEXT("QuickBlade"), TEXT("快刀"),   2, 2, 2, 0, true,  true,  ETLWCardTrigger::None, 0, TEXT("冲锋") },
+		{ TEXT("Veteran"),    TEXT("老兵"),   3, 3, 4, 0, false, true,  ETLWCardTrigger::None, 0, TEXT("") },
+		{ TEXT("Statue"),     TEXT("石像"),   3, 1, 6, 2, false, true,  ETLWCardTrigger::None, 0, TEXT("护盾 2") },
+		{ TEXT("Blacksmith"), TEXT("铁匠"),   2, 2, 3, 1, false, true,  ETLWCardTrigger::None, 0, TEXT("护盾 1") },
+		{ TEXT("Gambler"),    TEXT("赌棍"),   2, 1, 3, 0, false, true,  ETLWCardTrigger::OwnerTurnStart, 1, TEXT("每个己方回合开始攻击 +1") },
+		// —— 战后奖励随从（第 5.3 节）——
+		{ TEXT("Swordsman"),   TEXT("剑客"),   3, 4, 3, 0, false, false, ETLWCardTrigger::None, 0, TEXT("") },
+		{ TEXT("ShieldGuard"), TEXT("盾卫"),   2, 1, 5, 3, false, false, ETLWCardTrigger::None, 0, TEXT("护盾 3") },
+		{ TEXT("Outlaw"),      TEXT("亡命徒"), 1, 3, 1, 0, true,  false, ETLWCardTrigger::None, 0, TEXT("冲锋") },
+		{ TEXT("OldGambler"),  TEXT("老赌徒"), 4, 5, 5, 0, false, false, ETLWCardTrigger::None, 0, TEXT("") },
+		// —— 对手随从（第 6.1–6.3 节）——
+		{ TEXT("LedgerApprentice"), TEXT("账房学徒"), 1, 1, 2, 0, false, false, ETLWCardTrigger::None, 0, TEXT("") },
+		{ TEXT("LedgerThug"),       TEXT("账房打手"), 2, 2, 2, 0, false, false, ETLWCardTrigger::None, 0, TEXT("") },
+		{ TEXT("Collector"),        TEXT("收款人"),   3, 2, 4, 0, false, false, ETLWCardTrigger::None, 0, TEXT("") },
+		{ TEXT("Cleaver"),          TEXT("屠刀"),     1, 3, 1, 0, false, false, ETLWCardTrigger::None, 0, TEXT("") },
+		{ TEXT("Bull"),             TEXT("蛮牛"),     2, 4, 2, 0, false, false, ETLWCardTrigger::None, 0, TEXT("") },
+		{ TEXT("Hook"),             TEXT("挂钩"),     2, 2, 1, 0, true,  false, ETLWCardTrigger::None, 0, TEXT("冲锋") },
+		{ TEXT("IronLedger"),       TEXT("铁账"),     2, 1, 5, 0, false, false, ETLWCardTrigger::None, 0, TEXT("") },
+		{ TEXT("Tapper"),           TEXT("抽头"),     3, 2, 6, 0, false, false, ETLWCardTrigger::None, 0, TEXT("") },
+		{ TEXT("Chip"),             TEXT("筹码"),     1, 1, 3, 1, false, false, ETLWCardTrigger::None, 0, TEXT("护盾 1") },
+	};
 
-		for (const TCHAR* StarterId : StarterIds)
-		{
-			if (FCString::Stricmp(Id, StarterId) == 0)
-			{
-				return true;
-			}
-		}
-		return false;
-	}
+	const FSpellSeed GSpellSeeds[] =
+	{
+		// —— 玩家起始法术（第 5.2 节）——
+		{ TEXT("Whetstone"),   TEXT("磨刀"),   1, true,  ETLWCardEffectKind::BuffAttack,        2, ETLWEffectTargetScope::ChosenFriendlyMinion,     TEXT("选己方一张牌 攻击 +2（永久）") },
+		{ TEXT("IronWall"),    TEXT("铁壁"),   1, true,  ETLWCardEffectKind::GrantShield,       3, ETLWEffectTargetScope::ChosenFriendlyMinion,     TEXT("选己方一张牌 获得护盾 3") },
+		{ TEXT("Trap"),        TEXT("陷阱"),   2, true,  ETLWCardEffectKind::DamageEnemyMinion, 3, ETLWEffectTargetScope::ChosenEnemyMinion,        TEXT("选一条有敌方牌的路 对该牌造成 3 点伤害") },
+		{ TEXT("RollTheDice"), TEXT("赌一把"), 1, true,  ETLWCardEffectKind::DrawCards,         2, ETLWEffectTargetScope::None,               TEXT("抽 2 张") },
+		// —— 战后奖励法术（第 5.3 节）——
+		{ TEXT("FireOil"),      TEXT("火油"),   2, false, ETLWCardEffectKind::DamageEnemyMinion, 4, ETLWEffectTargetScope::ChosenEnemyMinion,        TEXT("选一条有敌方牌的路 对该牌造成 4 点伤害") },
+		{ TEXT("WarBanner"),    TEXT("军旗"),   2, false, ETLWCardEffectKind::BuffAttack,        1, ETLWEffectTargetScope::AllFriendlyMinions, TEXT("己方场上所有牌攻击 +1（永久）") },
+	};
 
 	void FillDeck(TArray<FName>& OutDeck, const TCHAR* Id, int32 Count)
 	{
@@ -120,6 +118,12 @@ bool FTLWEditorSeedTables::RunTest(const FString& Parameters)
 	const TCHAR* OpponentPackageName = TEXT("/Game/Data/DT_Opponents");
 	const TCHAR* RewardPackageName = TEXT("/Game/Data/DT_Rewards");
 
+	const FGameplayTag ChargeTag = FGameplayTag::RequestGameplayTag(ChargeTagName, false);
+	if (!TestTrue(TEXT("Card.Keyword.Charge 已在 DefaultGameplayTags.ini 注册"), ChargeTag.IsValid()))
+	{
+		return false;
+	}
+
 	// —— 卡表 ——
 	UPackage* CardPackage = CreatePackage(CardPackageName);
 	UDataTable* CardTable = NewObject<UDataTable>(CardPackage, TEXT("DT_Cards"), RF_Public | RF_Standalone);
@@ -129,37 +133,71 @@ bool FTLWEditorSeedTables::RunTest(const FString& Parameters)
 	}
 	CardTable->RowStruct = FTLWCardTableRow::StaticStruct();
 
-	for (const FCardSeed& Seed : GCardSeeds)
+	int32 StarterCount = 0;
+	int32 MinionCount = 0;
+	int32 SpellCount = 0;
+
+	for (const FMinionSeed& Seed : GMinionSeeds)
 	{
 		FTLWCardTableRow Row;
 		Row.CardId = Seed.Id;
-		Row.bStarter = IsStarterCard(Seed.Id);
 		Row.DisplayName = Seed.DisplayName;
+		Row.Category = ETLWCardCategory::Minion;
+		Row.bStarter = Seed.bStarter;
 		Row.Cost = Seed.Cost;
-		Row.Attack = Seed.Attack;
-		Row.Health = Seed.Health;
-		Row.bSpell = Seed.bSpell;
-		Row.bCharge = Seed.bCharge;
-		Row.Shield = Seed.Shield;
-		Row.EffectId = Seed.EffectId != nullptr ? FName(Seed.EffectId) : NAME_None;
-		Row.EffectMagnitude = Seed.EffectMagnitude;
-		Row.TargetKindId = Seed.TargetKindId != nullptr ? FName(Seed.TargetKindId) : NAME_None;
-		Row.TriggerId = Seed.TriggerId != nullptr ? FName(Seed.TriggerId) : NAME_None;
-		Row.TriggerMagnitude = Seed.TriggerMagnitude;
+		Row.Minion.Attack = Seed.Attack;
+		Row.Minion.Health = Seed.Health;
+		Row.Minion.Shield = Seed.Shield;
 		Row.RulesText = Seed.RulesText;
-		CardTable->AddRow(FName(Seed.Id), Row);
-	}
-	TestEqual(TEXT("卡表 27 行"), CardTable->GetRowNames().Num(), 27);
 
-	int32 StarterCount = 0;
+		if (Seed.bCharge)
+		{
+			Row.Keywords.AddTag(ChargeTag);
+		}
+
+		Row.Effect.Trigger = Seed.PassiveTrigger;
+		Row.Effect.Magnitude = Seed.PassiveMagnitude;
+
+		CardTable->AddRow(FName(Seed.Id), Row);
+		++MinionCount;
+		StarterCount += Seed.bStarter ? 1 : 0;
+	}
+
+	for (const FSpellSeed& Seed : GSpellSeeds)
+	{
+		FTLWCardTableRow Row;
+		Row.CardId = Seed.Id;
+		Row.DisplayName = Seed.DisplayName;
+		Row.Category = ETLWCardCategory::Spell;
+		Row.bStarter = Seed.bStarter;
+		Row.Cost = Seed.Cost;
+		Row.RulesText = Seed.RulesText;
+		Row.Effect.Kind = Seed.Kind;
+		Row.Effect.Magnitude = Seed.Magnitude;
+		Row.Effect.TargetScope = Seed.TargetScope;
+
+		CardTable->AddRow(FName(Seed.Id), Row);
+		++SpellCount;
+		StarterCount += Seed.bStarter ? 1 : 0;
+	}
+
+	// 结构自洽性闸门：随从不能要求玩家选目标、法术必须真有效果
+	FString ValidationError;
+	int32 InvalidRows = 0;
 	for (const FName& RowName : CardTable->GetRowNames())
 	{
-		const FTLWCardTableRow* Row = CardTable->FindRow<FTLWCardTableRow>(RowName, TEXT("Seed(starter count)"), false);
-		if (Row != nullptr && Row->bStarter)
+		const FTLWCardTableRow* Row = CardTable->FindRow<FTLWCardTableRow>(RowName, TEXT("Seed(validate)"), false);
+		if (Row != nullptr && !Row->Validate(ValidationError))
 		{
-			++StarterCount;
+			++InvalidRows;
+			AddError(FString::Printf(TEXT("行 %s 不合法：%s"), *RowName.ToString(), *ValidationError));
 		}
 	}
+	TestEqual(TEXT("27 行全部通过结构校验"), InvalidRows, 0);
+
+	TestEqual(TEXT("卡表 27 行"), CardTable->GetRowNames().Num(), 27);
+	TestEqual(TEXT("随从 21 张"), MinionCount, 21);
+	TestEqual(TEXT("法术 6 张"), SpellCount, 6);
 	TestEqual(TEXT("起始牌组标记 12 张"), StarterCount, 12);
 	CardPackage->MarkPackageDirty();
 	TestTrue(TEXT("卡表存盘成功"), SaveTable(CardPackage, CardTable, CardPackageName));

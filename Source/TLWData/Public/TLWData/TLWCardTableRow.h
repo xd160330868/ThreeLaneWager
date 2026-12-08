@@ -2,13 +2,16 @@
 
 #include "CoreMinimal.h"
 #include "Engine/DataTable.h"
+#include "GameplayTagContainer.h"
+#include "TLWCardTableTypes.h"
 #include "TLWCore/TLWCardDefinition.h"
 #include "TLWCardTableRow.generated.h"
 
 /**
- * 卡牌数据表行（第 5.1 节字段）：DT_Cards 的行类型。
- * 效果用 ID 字符串表达（"BuffAttack" / "DamageEnemyMinion" …），转换在 ToCardDefinition 里做，
- * 这样新增同类卡只加一行、不改代码（第 5.1 节、第 13 节）。
+ * 卡牌数据表行（DT_Cards）。
+ * - 随从卡：战斗属性（Minion）+ 关键字（Keywords）+ 可选的效果（Effect，出场自动结算或回合被动）
+ * - 法术卡：只有 Effect（出牌时由玩家选目标，或本身无目标）
+ * 两者的区别不在有没有效果，而在**目标由谁定**：随从卡不能要求玩家选目标。
  */
 USTRUCT(BlueprintType)
 struct TLWDATA_API FTLWCardTableRow : public FTableRowBase
@@ -18,50 +21,48 @@ struct TLWDATA_API FTLWCardTableRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Card")
 	FName CardId;
 
-	/** 是否属于玩家起始牌组（第 5.2 节的 12 张） */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Card")
-	bool bStarter = false;
-
-	/** 文本用 FString：本工程不做本地化（设计第 10 节），且 CSV/JSON 导入不必处理 FText 的字面量格式 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Card")
 	FString DisplayName;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Card")
+	ETLWCardCategory Category = ETLWCardCategory::Minion;
+
+	/** 是否属于玩家起始牌组（第 5.2 节的 12 张） */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Card")
+	bool bStarter = false;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Card")
 	int32 Cost = 0;
 
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Card")
-	int32 Attack = 0;
+	/** 仅随从卡有意义 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Minion")
+	FTLWMinionStats Minion;
 
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Card")
-	int32 Health = 0;
+	/** 仅随从卡：关键字（Card.Keyword.Charge = 冲锋），可叠加多个 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Minion")
+	FGameplayTagContainer Keywords;
 
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Card")
-	bool bSpell = false;
-
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Card")
-	bool bCharge = false;
-
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Card")
-	int32 Shield = 0;
-
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Card")
-	FName EffectId;
-
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Card")
-	int32 EffectMagnitude = 0;
-
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Card")
-	FName TargetKindId;
-
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Card")
-	FName TriggerId;
-
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Card")
-	int32 TriggerMagnitude = 0;
+	/** 两类卡都可能有（法术=出牌效果；随从=出场效果或回合被动） */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Effect")
+	FTLWCardEffect Effect;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Card")
 	FString RulesText;
 
+	bool IsMinion() const { return Category == ETLWCardCategory::Minion; }
+	bool IsSpell() const { return Category == ETLWCardCategory::Spell; }
+
+	/** 带冲锋关键字（第 5.1 节） */
+	bool HasCharge() const;
+
 	/** 数据行 → 规则层静态定义 */
 	TLW::FCardDefinition ToCardDefinition() const;
+
+	/**
+	 * 结构自洽性校验（生成资产与测试都走它）：
+	 * - 随从卡的效果不许要求玩家选目标（上场时没有选目标的机会）；
+	 * - 法术卡必须真的有效果，否则这张牌出什么都不发生。
+	 * @return 合法返回 true；否则 OutError 写明原因
+	 */
+	bool Validate(FString& OutError) const;
 };

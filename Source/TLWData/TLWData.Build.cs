@@ -8,7 +8,7 @@ public class TLWData : ModuleRules
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
 
-		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "TLWCore" });
+		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "GameplayTags", "TLWCore" });
 		PrivateDependencyModuleNames.AddRange(new string[] { });
 	}
 }

@@ -8,7 +8,7 @@ public class TLWTests : ModuleRules
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
 
-		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "TLWCore", "TLWRules", "TLWContent", "TLWData" });
+		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "GameplayTags", "TLWCore", "TLWRules", "TLWContent", "TLWData" });
 		PrivateDependencyModuleNames.AddRange(new string[] { });
 	}
 }

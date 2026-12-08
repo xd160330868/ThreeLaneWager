@@ -65,15 +65,31 @@ namespace TLW
 		OwnerTurnStart   // 己方回合开始时触发（赌棍：攻击 +N，永久）
 	};
 
-	/** 效果的取目标方式。 */
+	/**
+	 * 效果的取目标方式。
+	 * 前半是「玩家指定」（只有法术卡能这么用），后半是「自动选目标」
+	 * （随从卡出场时无法让玩家选目标，必须自带目标规则或在范围内随机）。
+	 */
 	enum class ETargetKind : uint8
 	{
+		// —— 玩家指定 ——
 		None,
 		FriendlyMinion,
 		EnemyMinion,
+		// —— 自动选 ——
 		SelfLane,
-		AllFriendlyMinions
+		OpposingMinion,
+		AllFriendlyMinions,
+		AllEnemyMinions,
+		RandomFriendlyMinion,
+		RandomEnemyMinion
 	};
+
+	/** 该目标方式是否需要玩家指定（只有法术卡允许） */
+	inline bool RequiresPlayerChoice(ETargetKind Kind)
+	{
+		return Kind == ETargetKind::FriendlyMinion || Kind == ETargetKind::EnemyMinion;
+	}
 
 	/** 人格专属规则（第 6 节）。 */
 	enum class EOpponentRule : uint8
