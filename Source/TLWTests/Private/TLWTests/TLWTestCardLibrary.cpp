@@ -29,5 +29,10 @@ namespace TLW
 		{
 			OutProfileIds = OpponentOrder;
 		}
+
+		void FInMemoryCardLibrary::GetStarterDeck(TArray<FName>& OutCardIds) const
+		{
+			OutCardIds = StarterDeck;
+		}
 	}
 }

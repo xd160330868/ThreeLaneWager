@@ -26,6 +26,7 @@ namespace TLW
 		virtual bool FindOpponentProfile(FName ProfileId, FOpponentProfile& OutProfile) const override;
 		virtual void GetRewardPool(TArray<FName>& OutCardIds) const override;
 		virtual void GetOpponentOrder(TArray<FName>& OutProfileIds) const override;
+		virtual void GetStarterDeck(TArray<FName>& OutCardIds) const override;
 
 		int32 NumCards() const;
 		int32 NumOpponents() const;
@@ -40,5 +41,6 @@ namespace TLW
 		TArray<FName> RewardPoolCardIds;
 		TArray<FName> OpponentOrder;
 		TMap<FName, int32> MatchOrderById;
+		TArray<FName> StarterDeckCardIds;
 	};
 }

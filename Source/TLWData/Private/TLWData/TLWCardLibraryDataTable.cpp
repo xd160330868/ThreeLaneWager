@@ -13,6 +13,7 @@ namespace TLW
 	{
 		Cards.Reset();
 		CardIndexById.Reset();
+		StarterDeckCardIds.Reset();
 		Opponents.Reset();
 		OpponentIndexById.Reset();
 		RewardPoolCardIds.Reset();
@@ -33,6 +34,11 @@ namespace TLW
 				if (Definition.Id.IsNone())
 				{
 					Definition.Id = RowName;   // 行名兜底，保证一定能按 ID 取到
+				}
+
+				if (Row->bStarter)
+				{
+					StarterDeckCardIds.Add(Definition.Id);
 				}
 
 				CardIndexById.Add(Definition.Id, Cards.Add(MoveTemp(Definition)));
@@ -124,6 +130,11 @@ namespace TLW
 	void FCardLibraryDataTable::GetOpponentOrder(TArray<FName>& OutProfileIds) const
 	{
 		OutProfileIds = OpponentOrder;
+	}
+
+	void FCardLibraryDataTable::GetStarterDeck(TArray<FName>& OutCardIds) const
+	{
+		OutCardIds = StarterDeckCardIds;
 	}
 
 	int32 FCardLibraryDataTable::NumCards() const { return Cards.Num(); }

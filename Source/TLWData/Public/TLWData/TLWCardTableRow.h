@@ -18,6 +18,10 @@ struct TLWDATA_API FTLWCardTableRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Card")
 	FName CardId;
 
+	/** 是否属于玩家起始牌组（第 5.2 节的 12 张） */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Card")
+	bool bStarter = false;
+
 	/** 文本用 FString：本工程不做本地化（设计第 10 节），且 CSV/JSON 导入不必处理 FText 的字面量格式 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Card")
 	FString DisplayName;

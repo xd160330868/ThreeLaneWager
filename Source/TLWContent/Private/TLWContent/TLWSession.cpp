@@ -1,0 +1,154 @@
+#include "TLWContent/TLWSession.h"
+
+#include "TLWContent/TLWAiPolicy.h"
+#include "TLWContent/TLWOpponentRules.h"
+#include "TLWContent/TLWRunState.h"
+#include "TLWCore/TLWCardLibrary.h"
+#include "TLWCore/TLWCombatState.h"
+#include "TLWRules/TLWMatch.h"
+#include "TLWRules/TLWTurnEngine.h"
+
+namespace TLW
+{
+	FSession::FSession() = default;
+
+	FSession::~FSession() = default;
+
+	bool FSession::StartNewRun(const FCardLibrary& InLibrary, int32 InSeed)
+	{
+		Library = &InLibrary;
+		Seed = InSeed;
+
+		TArray<FName> StarterDeck;
+		InLibrary.GetStarterDeck(StarterDeck);
+		if (StarterDeck.Num() == 0)
+		{
+			return false;
+		}
+
+		RunState = MakeUnique<FRunState>();
+		RunState->StartNewRun(InSeed, StarterDeck);
+		return StartCurrentMatch();
+	}
+
+	bool FSession::StartCurrentMatch()
+	{
+		if (Library == nullptr || RunState == nullptr)
+		{
+			return false;
+		}
+
+		TArray<FName> Order;
+		Library->GetOpponentOrder(Order);
+		const int32 MatchIndex = RunState->GetMatchIndex();
+		if (!Order.IsValidIndex(MatchIndex))
+		{
+			return false;
+		}
+
+		if (!Library->FindOpponentProfile(Order[MatchIndex], CurrentOpponent))
+		{
+			return false;
+		}
+
+		Match = MakeUnique<FMatch>();
+		bSettledForCurrentMatch = false;
+
+		// 每场的种子略有偏移，同一轮里三场不会抽到完全相同的手牌
+		const int32 MatchSeed = Seed + MatchIndex * 977;
+		return Match->Setup(
+			CurrentOpponent,
+			*Library,
+			RunState->GetPlayerDeck(),
+			MatchSeed,
+			CreateOpponentRuleHook(CurrentOpponent.Rule));
+	}
+
+	bool FSession::IsMatchActive() const
+	{
+		return Match.IsValid() && !Match->IsFinished();
+	}
+
+	bool FSession::IsRunOver() const
+	{
+		return RunState.IsValid() && RunState->IsRunOver();
+	}
+
+	bool FSession::IsRunCleared() const
+	{
+		return RunState.IsValid() && RunState->IsRunCleared();
+	}
+
+	FMatch* FSession::GetMatch() { return Match.Get(); }
+
+	FRunState* FSession::GetRunState() { return RunState.Get(); }
+
+	const FOpponentProfile* FSession::GetCurrentOpponent() const
+	{
+		return (Library != nullptr) ? &CurrentOpponent : nullptr;
+	}
+
+	EPlayRejection FSession::PlayCard(int32 HandIndex, ELane Lane)
+	{
+		if (!IsMatchActive())
+		{
+			return EPlayRejection::MatchFinished;
+		}
+		return Match->GetTurnEngine().TryPlayCard(EFaction::Player, FPlayRequest(HandIndex, Lane));
+	}
+
+	void FSession::EndPlayerTurn()
+	{
+		if (!IsMatchActive())
+		{
+			return;
+		}
+
+		Match->GetTurnEngine().EndTurn(EFaction::Player);
+		if (Match->IsFinished())
+		{
+			return;
+		}
+
+		RunOpponentTurn();
+	}
+
+	void FSession::RunOpponentTurn()
+	{
+		while (IsMatchActive() && Match->GetState().GetSideToAct() == EFaction::Opponent)
+		{
+			// 对手把能量用尽（或无可出）后结束回合
+			FPlayRequest Play;
+			if (FAiPolicy::ChoosePlay(Match->GetState(), EFaction::Opponent, CurrentOpponent.AiWeights, Play))
+			{
+				if (Match->GetTurnEngine().TryPlayCard(EFaction::Opponent, Play) == EPlayRejection::None)
+				{
+					continue;
+				}
+			}
+
+			Match->GetTurnEngine().EndTurn(EFaction::Opponent);
+			break;
+		}
+	}
+
+	bool FSession::SettleMatchIfFinished()
+	{
+		if (!Match.IsValid() || !Match->IsFinished() || bSettledForCurrentMatch || RunState == nullptr)
+		{
+			return false;
+		}
+
+		bSettledForCurrentMatch = true;
+		RunState->AddTurns(Match->GetState().GetTurnNumber());
+
+		if (Match->GetResult() == EMatchResult::PlayerWon)
+		{
+			const bool bHasNext = RunState->RegisterMatchWin();
+			return bHasNext || !RunState->IsRunCleared();
+		}
+
+		RunState->RegisterMatchLoss();
+		return !RunState->IsRunOver();
+	}
+}

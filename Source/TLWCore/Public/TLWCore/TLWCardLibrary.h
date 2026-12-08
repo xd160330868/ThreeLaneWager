@@ -23,6 +23,9 @@ namespace TLW
 
 		/** 三场的人格顺序（第 8 节：账房先生 → 屠夫 → 庄家），按场次下标取用 */
 		virtual void GetOpponentOrder(TArray<FName>& OutProfileIds) const = 0;
+
+		/** 玩家起始牌组（第 5.2 节 12 张），由数据决定而不是写死在代码里 */
+		virtual void GetStarterDeck(TArray<FName>& OutCardIds) const = 0;
 	};
 
 }

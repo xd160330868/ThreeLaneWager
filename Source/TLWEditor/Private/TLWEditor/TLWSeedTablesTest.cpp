@@ -73,6 +73,24 @@ namespace
 		{ TEXT("Chip"), TEXT("筹码"), 1, 1, 3, false, false, 1, nullptr, 0, nullptr, nullptr, 0, TEXT("护盾 1") },
 	};
 
+	bool IsStarterCard(const TCHAR* Id)
+	{
+		static const TCHAR* StarterIds[] =
+		{
+			TEXT("Drunk"), TEXT("Hound"), TEXT("Thug"), TEXT("QuickBlade"), TEXT("Veteran"), TEXT("Statue"),
+			TEXT("Blacksmith"), TEXT("Gambler"), TEXT("Whetstone"), TEXT("IronWall"), TEXT("Trap"), TEXT("RollTheDice")
+		};
+
+		for (const TCHAR* StarterId : StarterIds)
+		{
+			if (FCString::Stricmp(Id, StarterId) == 0)
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
 	void FillDeck(TArray<FName>& OutDeck, const TCHAR* Id, int32 Count)
 	{
 		for (int32 Index = 0; Index < Count; ++Index)
@@ -115,6 +133,7 @@ bool FTLWEditorSeedTables::RunTest(const FString& Parameters)
 	{
 		FTLWCardTableRow Row;
 		Row.CardId = Seed.Id;
+		Row.bStarter = IsStarterCard(Seed.Id);
 		Row.DisplayName = Seed.DisplayName;
 		Row.Cost = Seed.Cost;
 		Row.Attack = Seed.Attack;
@@ -131,6 +150,17 @@ bool FTLWEditorSeedTables::RunTest(const FString& Parameters)
 		CardTable->AddRow(FName(Seed.Id), Row);
 	}
 	TestEqual(TEXT("卡表 27 行"), CardTable->GetRowNames().Num(), 27);
+
+	int32 StarterCount = 0;
+	for (const FName& RowName : CardTable->GetRowNames())
+	{
+		const FTLWCardTableRow* Row = CardTable->FindRow<FTLWCardTableRow>(RowName, TEXT("Seed(starter count)"), false);
+		if (Row != nullptr && Row->bStarter)
+		{
+			++StarterCount;
+		}
+	}
+	TestEqual(TEXT("起始牌组标记 12 张"), StarterCount, 12);
 	CardPackage->MarkPackageDirty();
 	TestTrue(TEXT("卡表存盘成功"), SaveTable(CardPackage, CardTable, CardPackageName));
 

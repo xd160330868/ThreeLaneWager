@@ -88,6 +88,10 @@ bool FTLWSpec_Data_Assets::RunTest(const FString& Parameters)
 	Library.GetRewardPool(Pool);
 	TestEqual(TEXT("奖励池 6 张"), Pool.Num(), 6);
 
+	TArray<FName> Starter;
+	Library.GetStarterDeck(Starter);
+	TestEqual(TEXT("起始牌组 12 张（GameMode 建局就用它）"), Starter.Num(), 12);
+
 	return true;
 }
 

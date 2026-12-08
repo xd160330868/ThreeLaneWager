@@ -15,11 +15,13 @@ namespace TLW
 			TMap<FName, FOpponentProfile> OpponentProfiles;
 			TArray<FName> RewardPool;
 			TArray<FName> OpponentOrder;
+			TArray<FName> StarterDeck;
 
 			virtual const FCardDefinition* FindCard(FName CardId) const override;
 			virtual bool FindOpponentProfile(FName ProfileId, FOpponentProfile& OutProfile) const override;
 			virtual void GetRewardPool(TArray<FName>& OutCardIds) const override;
 			virtual void GetOpponentOrder(TArray<FName>& OutProfileIds) const override;
+			virtual void GetStarterDeck(TArray<FName>& OutCardIds) const override;
 		};
 	}
 }
