@@ -90,7 +90,7 @@ bool FTLWSpec_Data_Assets::RunTest(const FString& Parameters)
 
 	TArray<FName> Starter;
 	Library.GetStarterDeck(Starter);
-	TestEqual(TEXT("起始牌组 12 张（GameMode 建局就用它）"), Starter.Num(), 12);
+	TestEqual(TEXT("起始牌组张数 = Rules::StarterDeckSize（GameMode 建局就用它）"), Starter.Num(), TLW::Rules::StarterDeckSize);
 
 	return true;
 }

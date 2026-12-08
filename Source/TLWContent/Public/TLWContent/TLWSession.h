@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "TLWContent/TLWSaveData.h"
 #include "TLWCore/TLWOpponentProfile.h"
 #include "TLWCore/TLWRulesTypes.h"
 
@@ -22,8 +23,20 @@ namespace TLW
 
 		/** 按种子开新一轮：牌组取库里的起始牌组，第 1 场立即开局 */
 		bool StartNewRun(const FCardLibrary& InLibrary, int32 InSeed, class IMatchValueFactory* StatsFactory = nullptr);
-		/** 开/重开当前场（输一场灭灯后重打也走这条） */
-		bool StartCurrentMatch();
+		/** 开/重开当前场；BattleSeedOverride 非 0 时用它当本场种子（读档走这条） */
+		bool StartCurrentMatch(int32 BattleSeedOverride = 0);
+
+		/** 用存档快照重建本轮，并按存档里的战斗种子把当前场重开到开局 */
+		bool RestoreFromSaveData(const FCardLibrary& InLibrary, const FRunSaveData& Data, class IMatchValueFactory* StatsFactory = nullptr);
+
+		/** 本轮种子 */
+		int32 GetSeed() const;
+
+		/** 本场战斗的种子 */
+		int32 GetMatchSeed() const;
+
+		/** 存档时应该记下的战斗阶段 */
+		EBattlePhase GetBattlePhase() const;
 
 		bool IsMatchActive() const;
 		bool IsRunOver() const;

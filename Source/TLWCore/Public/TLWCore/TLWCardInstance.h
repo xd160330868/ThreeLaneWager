@@ -29,7 +29,11 @@ namespace TLW
 		int32 GetShield() const;
 		int32 GetMaxHealth() const;
 
-		bool IsAlive() const;
+		/** 在场存活：血量 > 0（法术没有生命值，不能用它判断） */
+	bool IsAlive() const;
+
+	/** 手牌可出：数值存在即可（法术卡血量天然为 0，但完全合法） */
+	bool IsPlayable() const;
 		/** 「攻击 + 生命」用于【镐头】的目标挑选（第 6.2 节） */
 		int32 GetPowerScore() const;
 

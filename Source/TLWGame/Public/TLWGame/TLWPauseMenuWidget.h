@@ -8,7 +8,7 @@ class UButton;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnTLWPauseAction);
 
-/** 暂停界面：继续 / 重新开始本场 / 存档 / 读档 / 返回主菜单（后三项先留接口）。 */
+/** 暂停界面：继续 / 读档 / 返回主菜单（本作只有自动存档，没有手动存档按钮）。 */
 UCLASS(Abstract)
 class TLWGAME_API UTLWPauseMenuWidget : public UUserWidget
 {
@@ -18,14 +18,9 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "TLW|UI")
 	FOnTLWPauseAction OnResume;
 
+	/** 读档：把最近一次自动存档读回来（WBP 里这个按钮叫 RestartButton） */
 	UPROPERTY(BlueprintAssignable, Category = "TLW|UI")
-	FOnTLWPauseAction OnRestartMatch;
-
-	UPROPERTY(BlueprintAssignable, Category = "TLW|UI")
-	FOnTLWPauseAction OnSaveRequested;
-
-	UPROPERTY(BlueprintAssignable, Category = "TLW|UI")
-	FOnTLWPauseAction OnLoadRequested;
+	FOnTLWPauseAction OnReloadRequested;
 
 	UPROPERTY(BlueprintAssignable, Category = "TLW|UI")
 	FOnTLWPauseAction OnReturnToMainMenu;
@@ -34,9 +29,7 @@ protected:
 	virtual void NativeConstruct() override;
 
 	UFUNCTION() void HandleResumeClicked();
-	UFUNCTION() void HandleRestartClicked();
-	UFUNCTION() void HandleSaveClicked();
-	UFUNCTION() void HandleLoadClicked();
+	UFUNCTION() void HandleReloadClicked();
 	UFUNCTION() void HandleMainMenuClicked();
 
 	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "TLW|UI")
@@ -44,12 +37,6 @@ protected:
 
 	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "TLW|UI")
 	TObjectPtr<UButton> RestartButton;
-
-	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "TLW|UI")
-	TObjectPtr<UButton> SaveButton;
-
-	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "TLW|UI")
-	TObjectPtr<UButton> LoadButton;
 
 	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "TLW|UI")
 	TObjectPtr<UButton> MainMenuButton;

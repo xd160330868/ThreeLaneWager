@@ -4,6 +4,8 @@
 #include "GameFramework/GameModeBase.h"
 #include "Blueprint/UserWidget.h"
 #include "TLWGame/TLWBattleWidget.h"
+#include "TLWGame/TLWPileScreenWidget.h"
+#include "TLWSaveLoadInGameSubsystem.h"
 #include "TLWAbilities/TLWGasCardStats.h"
 #include "TLWContent/TLWSession.h"
 #include "TLWData/TLWCardLibraryDataTable.h"
@@ -14,7 +16,7 @@
  * 这里不写任何规则——规则全在 TLWCore / TLWRules / TLWContent。
  */
 UCLASS()
-class TLWGAME_API ATLWGameModeBase : public AGameModeBase
+class TLWGAME_API ATLWGameModeBase : public AGameModeBase, public ITLWSaveGameSource
 {
 	GENERATED_BODY()
 
@@ -82,6 +84,31 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "TLW|UI")
 	TObjectPtr<UTLWBattleWidget> BattleWidget;
 
+	/** 只用规则层的校验器预判能不能出（不改变状态） */
+	UFUNCTION(BlueprintPure, Category = "TLW|UI")
+	int32 PreviewPlay(int32 HandIndex, int32 LaneIndex) const;
+
+	/** ——— 存档（自动存档，玩家不能手动存） ——— */
+
+	/** 现在自动存一次；返回是否写盘成功 */
+	UFUNCTION(BlueprintCallable, Category = "TLW|Save")
+	bool AutosaveNow();
+
+	/** 主界面「继续游戏」：读最近一次自动存档并恢复 */
+	UFUNCTION(BlueprintCallable, Category = "TLW|Save")
+	bool ContinueGame();
+
+	/** 主界面「开始新游戏」：先删旧档再开新轮（避免读档读到上一轮） */
+	UFUNCTION(BlueprintCallable, Category = "TLW|Save")
+	bool StartNewGame();
+
+	UFUNCTION(BlueprintPure, Category = "TLW|Save")
+	bool HasSave() const;
+
+	/** ITLWSaveGameSource：把当前状态交出去 / 用存档恢复 */
+	virtual bool CaptureSavePayload(FTLWSavePayload& OutPayload) override;
+	virtual bool ApplySavePayload(const FTLWSavePayload& InPayload) override;
+
 	/** 把会话状态刷到界面（出牌/结束回合/换场后调用） */
 	UFUNCTION(BlueprintCallable, Category = "TLW|UI")
 	void RefreshUI();
@@ -109,6 +136,13 @@ public:
 private:
 	bool EnsureLibraryLoaded();
 
+	/** 取存档门面（首次调用时把自己注册成状态提供者） */
+	UTLWSaveLoadInGameSubsystem* GetSaveFacade() const;
+
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+
+	mutable bool bSaveSourceRegistered = false;
+
 	/** 把界面上的按钮/卡牌事件接到对局操作（AddDynamic 要求槽函数是 UFUNCTION） */
 	void BindWidgetDelegates();
 
@@ -117,15 +151,22 @@ private:
 	UFUNCTION() void HandleDiscardClicked();
 	UFUNCTION() void HandlePauseClicked();
 	UFUNCTION() void HandleHandCardClicked(UTLWCardWidget* Card);
+
+	/** 手牌拖拽三段：开始画箭头、移动算落点、松手结算 */
+	UFUNCTION() void HandleHandDragBegan(int32 HandIndex, FVector2D ScreenPosition);
+	UFUNCTION() void HandleHandDragUpdated(int32 HandIndex, FVector2D ScreenPosition);
+	UFUNCTION() void HandleHandDragEnded(int32 HandIndex, FVector2D ScreenPosition, bool bCancelled);
 	UFUNCTION() void HandlePileScreenClosed();
 	UFUNCTION() void HandlePauseResumeClicked();
-	UFUNCTION() void HandlePauseRestartClicked();
-	UFUNCTION() void HandlePauseSaveClicked();
-	UFUNCTION() void HandlePauseLoadClicked();
+	UFUNCTION() void HandlePauseReloadClicked();
 	UFUNCTION() void HandlePauseMainMenuClicked();
 
-	/** 牌堆界面用的文本行（“名称  攻/血/盾”） */
-	void CollectPileLines(ETLWPileKind PileKind, TArray<FText>& OutLines);
+	int32 DraggingHandIndex = INDEX_NONE;
+	int32 PendingLaneIndex = INDEX_NONE;
+	bool bPendingValid = false;
+
+	/** 牌堆界面要显示的卡牌 */
+	void CollectPileCards(ETLWPileKind PileKind, TArray<FTLWPileCardView>& OutCards);
 	/** 创建并把战斗界面加进视口（失败只记日志，不影响对局） */
 	bool ShowBattleWidget();
 

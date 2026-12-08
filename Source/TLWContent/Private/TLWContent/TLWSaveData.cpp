@@ -13,6 +13,15 @@ namespace TLW
 
 		Ar << Seed;
 		Ar << MatchIndex;
+
+		uint8 PhaseValue = static_cast<uint8>(BattlePhase);
+		Ar << BattleSeed;
+		Ar << PhaseValue;
+		Ar << OpponentId;
+		if (Ar.IsLoading())
+		{
+			BattlePhase = static_cast<EBattlePhase>(PhaseValue);
+		}
 		Ar << LampsRemaining;
 		Ar << TotalTurns;
 		Ar << ElapsedSeconds;

@@ -87,7 +87,11 @@ bool FTLWSpec_Data_TableLibrary::RunTest(const FString& Parameters)
 
 	TArray<FName> Starter;
 	Library.GetStarterDeck(Starter);
-	TestEqual(TEXT("起始牌组只收 bStarter 行"), Starter.Num(), 1);
+	TestEqual(TEXT("起始牌组张数 = Rules::StarterDeckSize"), Starter.Num(), Rules::StarterDeckSize);
+	TestTrue(TEXT("起始牌组只收 bStarter 行（Grunt）"), Starter.Num() > 0 && !Starter.ContainsByPredicate([](const FName& Id)
+	{
+		return Id != FName(TEXT("Grunt"));
+	}));
 
 	FOpponentProfile Profile;
 	TestTrue(TEXT("查到人格"), Library.FindOpponentProfile(TEXT("Butcher"), Profile));

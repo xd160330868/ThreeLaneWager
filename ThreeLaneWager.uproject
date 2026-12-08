@@ -40,6 +40,16 @@
 			"LoadingPhase": "Default"
 		},
 		{
+			"Name": "TLWSaveLoad",
+			"Type": "Runtime",
+			"LoadingPhase": "Default"
+		},
+		{
+			"Name": "TLWSaveLoadInGame",
+			"Type": "Runtime",
+			"LoadingPhase": "Default"
+		},
+		{
 			"Name": "TLWEditor",
 			"Type": "Editor",
 			"LoadingPhase": "PostEngineInit"

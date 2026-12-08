@@ -9,6 +9,8 @@ namespace TLW
 
 	bool FCardInstance::IsAlive() const { return Stats.IsValid() && Stats->GetHealth() > 0; }
 
+bool FCardInstance::IsPlayable() const { return Stats.IsValid(); }
+
 	int32 FCardInstance::GetPowerScore() const { return GetAttack() + GetHealth(); }
 
 	void FCardInstance::SnapshotStats()

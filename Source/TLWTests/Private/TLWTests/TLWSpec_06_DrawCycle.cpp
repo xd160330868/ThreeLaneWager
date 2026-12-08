@@ -7,7 +7,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 /**
- * 验收标准 6：抽牌堆耗尽时弃牌堆洗回、牌组可无限循环；手牌上限 6 生效（第 3 节、第 11 节第 6 条）。
+ * 验收标准 6：抽牌堆耗尽时弃牌堆洗回、牌组可无限循环；手牌上限 10 生效（第 3 节、第 11 节第 6 条）。
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FTLWSpec_06_DrawCycle, "ThreeLaneWager.Day1.06_DrawCycle", EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
 
@@ -60,23 +60,26 @@ bool FTLWSpec_06_DrawCycle::RunTest(const FString& Parameters)
 	}
 	TestEqual(TEXT("牌组可无限循环：连抽 30 次不断档"), SuccessfulDraws, 30);
 
-	TArray<FCardDefinition> TenCards;
-	for (int32 Index = 0; Index < 10; ++Index)
+	// 牌组比上限多 4 张：验证「进手到上限、溢出的进弃牌堆」
+	const int32 OverflowCount = 4;
+	const int32 DeckSize = Rules::HandLimit + OverflowCount;
+	TArray<FCardDefinition> BigDeck;
+	for (int32 Index = 0; Index < DeckSize; ++Index)
 	{
-		TenCards.Add(Test::MakeCard(FName(*FString::Printf(TEXT("Big%d"), Index)), 1, 1, 1));
+		BigDeck.Add(Test::MakeCard(FName(*FString::Printf(TEXT("Big%d"), Index)), 1, 1, 1));
 	}
 
 	FFactionState Faction;
-	Faction.Initialize(EFaction::Player, Rules::PlayerMaxEnergy, TenCards, 77);
-	const int32 DrawnIntoHand = Faction.DrawCards(10);
-	TestEqual(TEXT("手牌上限 6：只有 6 张进手"), DrawnIntoHand, 6);
-	TestEqual(TEXT("手牌数 = 6"), Faction.Hand.Num(), 6);
+	Faction.Initialize(EFaction::Player, Rules::PlayerMaxEnergy, BigDeck, 77);
+	const int32 DrawnIntoHand = Faction.DrawCards(DeckSize);
+	TestEqual(TEXT("进手数等于手牌上限"), DrawnIntoHand, Rules::HandLimit);
+	TestEqual(TEXT("手牌数 = 上限"), Faction.Hand.Num(), Rules::HandLimit);
 	TestTrue(TEXT("手牌已满"), Faction.Hand.IsFull());
-	TestEqual(TEXT("溢出的 4 张进弃牌堆"), Faction.Deck.NumDiscardPile(), 4);
+	TestEqual(TEXT("溢出的张数进弃牌堆"), Faction.Deck.NumDiscardPile(), OverflowCount);
 
 	Faction.BeginTurn();
 	TestEqual(TEXT("回合开始重置能量为上限"), Faction.GetEnergy(), Rules::PlayerMaxEnergy);
-	TestEqual(TEXT("回合开始抽 1 张，但手牌已满 → 手牌仍 6"), Faction.Hand.Num(), Rules::HandLimit);
+	TestEqual(TEXT("回合开始抽 1 张，但手牌已满 → 手牌不变"), Faction.Hand.Num(), Rules::HandLimit);
 
 	FDeck SeededA;
 	FDeck SeededB;

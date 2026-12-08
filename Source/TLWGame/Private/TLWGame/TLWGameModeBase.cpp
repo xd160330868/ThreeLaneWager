@@ -9,7 +9,11 @@
 #include "TLWGame/TLWPauseMenuWidget.h"
 #include "TLWGame/TLWPileButtonWidget.h"
 #include "TLWGame/TLWPileScreenWidget.h"
+#include "TLWGame/TLWHandWidget.h"
 #include "TLWGame/TLWUiTargeting.h"
+#include "TLW_SLCodec.h"
+#include "TLWContent/TLWSaveData.h"
+#include "TLWRules/TLWPlayValidator.h"
 #include "TLWRules/TLWMatch.h"
 
 namespace
@@ -41,10 +45,146 @@ void ATLWGameModeBase::BeginPlay()
 
 	if (EnsureLibraryLoaded())
 	{
-		StartNewRun(CurrentSeed);
+		// 主界面还没做：有档就自动「继续游戏」，没档就开新局
+		if (HasSave())
+		{
+			ContinueGame();
+		}
+		else
+		{
+			StartNewRun(CurrentSeed);
+		}
+	}
+}
+
+void ATLWGameModeBase::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (UGameInstance* GameInstance = GetGameInstance())
+	{
+		if (UTLWSaveLoadInGameSubsystem* SaveFacade = GameInstance->GetSubsystem<UTLWSaveLoadInGameSubsystem>())
+		{
+			SaveFacade->UnregisterSource(this);
+		}
+	}
+	Super::EndPlay(EndPlayReason);
+}
+
+UTLWSaveLoadInGameSubsystem* ATLWGameModeBase::GetSaveFacade() const
+{
+	UGameInstance* GameInstance = GetGameInstance();
+	if (GameInstance == nullptr)
+	{
+		return nullptr;
+	}
+	UTLWSaveLoadInGameSubsystem* Facade = GameInstance->GetSubsystem<UTLWSaveLoadInGameSubsystem>();
+	if (Facade != nullptr && !bSaveSourceRegistered)
+	{
+		Facade->RegisterSource(const_cast<ATLWGameModeBase*>(this));
+		bSaveSourceRegistered = true;
+	}
+	return Facade;
+}
+
+bool ATLWGameModeBase::HasSave() const
+{
+	return GetSaveFacade() != nullptr && GetSaveFacade()->HasSave();
+}
+
+bool ATLWGameModeBase::AutosaveNow()
+{
+	UTLWSaveLoadInGameSubsystem* Facade = GetSaveFacade();
+	if (Facade == nullptr)
+	{
+		return false;
+	}
+
+	const bool bSaved = Facade->SaveNow();
+	UE_LOG(LogTemp, Display, TEXT("TLW 存档：自动存档 %s"), bSaved ? TEXT("成功") : TEXT("失败"));
+	return bSaved;
+}
+
+bool ATLWGameModeBase::ContinueGame()
+{
+	UTLWSaveLoadInGameSubsystem* Facade = GetSaveFacade();
+	if (Facade == nullptr)
+	{
+		return false;
+	}
+
+	const ETLWSaveResult Result = Facade->LoadNow();
+	UE_LOG(LogTemp, Display, TEXT("TLW 存档：继续游戏 结果=%d"), static_cast<int32>(Result));
+	if (Result != ETLWSaveResult::Success)
+	{
+		return false;
 	}
 
 	ShowBattleWidget();
+	RefreshUI();
+	return true;
+}
+
+bool ATLWGameModeBase::StartNewGame()
+{
+	if (UTLWSaveLoadInGameSubsystem* Facade = GetSaveFacade())
+	{
+		Facade->DeleteSave();
+	}
+
+	const bool bStarted = StartNewRun(CurrentSeed);
+	if (bStarted)
+	{
+		AutosaveNow();
+	}
+	return bStarted;
+}
+
+bool ATLWGameModeBase::CaptureSavePayload(FTLWSavePayload& OutPayload)
+{
+	TLW::FMatch* Match = Session.GetMatch();
+	TLW::FRunState* RunState = Session.GetRunState();
+	if (Match == nullptr || RunState == nullptr)
+	{
+		return false;
+	}
+
+	TLW::FRunSaveData Data = RunState->ToSaveData();
+	Data.BattleSeed = Session.GetMatchSeed();
+	Data.BattlePhase = Session.GetBattlePhase();
+	if (const TLW::FOpponentProfile* Profile = Session.GetCurrentOpponent())
+	{
+		Data.OpponentId = Profile->Id;
+	}
+
+	OutPayload.ContentVersion = 1;
+	OutPayload.bHasRun = FTLW_SLCodec::SerializeRun(Data, OutPayload.RunBytes);
+	return OutPayload.bHasRun;
+}
+
+bool ATLWGameModeBase::ApplySavePayload(const FTLWSavePayload& InPayload)
+{
+	if (!InPayload.bHasRun)
+	{
+		return false;
+	}
+
+	TLW::FRunSaveData Data;
+	if (!FTLW_SLCodec::DeserializeRun(InPayload.RunBytes, Data))
+	{
+		return false;
+	}
+
+	if (!EnsureLibraryLoaded())
+	{
+		return false;
+	}
+
+	if (!Session.RestoreFromSaveData(Library, Data, StatsFactory.Get()))
+	{
+		return false;
+	}
+
+	RefreshUI();
+	return true;
 }
 
 bool ATLWGameModeBase::EnsureLibraryLoaded()
@@ -132,13 +272,18 @@ void ATLWGameModeBase::BindWidgetDelegates()
 	if (UTLWPauseMenuWidget* PauseMenu = BattleWidget->GetPauseMenu())
 	{
 		PauseMenu->OnResume.AddDynamic(this, &ATLWGameModeBase::HandlePauseResumeClicked);
-		PauseMenu->OnRestartMatch.AddDynamic(this, &ATLWGameModeBase::HandlePauseRestartClicked);
-		PauseMenu->OnSaveRequested.AddDynamic(this, &ATLWGameModeBase::HandlePauseSaveClicked);
-		PauseMenu->OnLoadRequested.AddDynamic(this, &ATLWGameModeBase::HandlePauseLoadClicked);
+		PauseMenu->OnReloadRequested.AddDynamic(this, &ATLWGameModeBase::HandlePauseReloadClicked);
 		PauseMenu->OnReturnToMainMenu.AddDynamic(this, &ATLWGameModeBase::HandlePauseMainMenuClicked);
 	}
 
-	for (int32 Index = 0; Index < TLW::Rules::HandLimit; ++Index)
+	if (UTLWHandWidget* HandWidget = BattleWidget->GetHandWidget())
+	{
+		HandWidget->OnDragBegan.AddDynamic(this, &ATLWGameModeBase::HandleHandDragBegan);
+		HandWidget->OnDragUpdated.AddDynamic(this, &ATLWGameModeBase::HandleHandDragUpdated);
+		HandWidget->OnDragEnded.AddDynamic(this, &ATLWGameModeBase::HandleHandDragEnded);
+	}
+
+	for (int32 Index = 0; Index < 5; ++Index)
 	{
 		if (UTLWCardWidget* Card = BattleWidget->GetHandCardWidget(Index))
 		{
@@ -179,7 +324,6 @@ void ATLWGameModeBase::RefreshUI()
 	BattleWidget->SetResources(
 		Opponent.Deck.NumDrawPile(),
 		RunState->GetLampsRemaining(),
-		Player.Hand.Num(),
 		Player.GetEnergy(),
 		Player.GetMaxEnergy(),
 		Player.Deck.NumDrawPile(),
@@ -195,26 +339,53 @@ void ATLWGameModeBase::RefreshUI()
 			const TLW::FCardInstance* Card = State.GetBoard().GetCard(Side, Lane);
 			if (Card != nullptr && Card->IsAlive())
 			{
-				BattleWidget->SetBoardCard(Side, Lane, false, Card->Definition.DisplayName, Card->GetAttack(), Card->GetHealth(), Card->GetShield());
+				BattleWidget->SetBoardCard(Side, Lane, false, Card->Definition.DisplayName, Card->Definition.Cost,
+					Card->GetAttack(), Card->GetHealth(), Card->GetShield(), Card->Definition.RulesText);
 			}
 			else
 			{
-				BattleWidget->SetBoardCard(Side, Lane, true, FText::GetEmpty(), 0, 0, 0);
+				BattleWidget->SetBoardCard(Side, Lane, true, FText::GetEmpty(), 0, 0, 0, 0, FText::GetEmpty());
 			}
 		}
 	}
 
 	// 手牌
 	const TArray<TLW::FCardInstance>& Hand = Player.Hand.GetCards();
-	for (int32 Index = 0; Index < TLW::Rules::HandLimit; ++Index)
+	TArray<FTLWHandCardView> HandViews;
+	HandViews.Reserve(Hand.Num());
+	for (int32 Index = 0; Index < Hand.Num(); ++Index)
 	{
-		if (Hand.IsValidIndex(Index))
+		const TLW::FCardInstance& Card = Hand[Index];
+		FTLWHandCardView View;
+		View.HandIndex = Index;
+		View.Name = Card.Definition.DisplayName;
+		View.Cost = Card.Definition.Cost;
+		View.Attack = Card.GetAttack();
+		View.Health = Card.GetHealth();
+		View.Shield = Card.GetShield();
+		View.Description = Card.Definition.RulesText;
+		View.bNeedsTarget = Card.Definition.Type == TLW::ECardType::Minion || Card.Definition.TargetKind != TLW::ETargetKind::None;
+		HandViews.Add(View);
+	}
+
+	if (UTLWHandWidget* HandWidget = BattleWidget->GetHandWidget())
+	{
+		HandWidget->SetHandCards(HandViews);
+	}
+	else
+	{
+		// 过渡：手牌控件还没放进 WBP 时，用旧的固定 5 格
+		for (int32 Index = 0; Index < 5; ++Index)
 		{
-			BattleWidget->SetHandCard(Index, true, Hand[Index].Definition.DisplayName, Hand[Index].GetAttack(), Hand[Index].GetHealth(), Hand[Index].GetShield());
-		}
-		else
-		{
-			BattleWidget->SetHandCard(Index, false, FText::GetEmpty(), 0, 0, 0);
+			if (HandViews.IsValidIndex(Index))
+			{
+				BattleWidget->SetHandCard(Index, true, HandViews[Index].Name, HandViews[Index].Cost, HandViews[Index].Attack,
+					HandViews[Index].Health, HandViews[Index].Shield, HandViews[Index].Description);
+			}
+			else
+			{
+				BattleWidget->SetHandCard(Index, false, FText::GetEmpty(), 0, 0, 0, 0, FText::GetEmpty());
+			}
 		}
 	}
 
@@ -232,10 +403,15 @@ void ATLWGameModeBase::RefreshUI()
 
 void ATLWGameModeBase::HandleEndTurnClicked()
 {
+	UE_LOG(LogTemp, Display, TEXT("TLW UI：结束回合"));
 	Session.EndPlayerTurn();
 	if (Session.SettleMatchIfFinished())
 	{
+		// 敌人被击败、奖励已发 → 自动存档（记下「刚打完」这个阶段）
+		AutosaveNow();
 		Session.StartCurrentMatch();
+		// 完成奖励选择、进入下一场 → 再存一次，读档直接从新一场开局
+		AutosaveNow();
 	}
 	RefreshUI();
 }
@@ -262,17 +438,19 @@ void ATLWGameModeBase::OpenPileScreen(ETLWPileKind PileKind)
 		return;
 	}
 
-	TArray<FText> Lines;
-	CollectPileLines(PileKind, Lines);
+	TArray<FTLWPileCardView> Cards;
+	CollectPileCards(PileKind, Cards);
 
 	PileScreen->ShowPile(PileKind);
-	PileScreen->ShowCards(Lines, Lines.Num());
+	PileScreen->ShowCards(Cards);
 	PileScreen->SetVisibility(ESlateVisibility::Visible);
+
+	UE_LOG(LogTemp, Display, TEXT("TLW UI：牌堆界面打开 kind=%d 张数=%d"), static_cast<int32>(PileKind), Cards.Num());
 }
 
-void ATLWGameModeBase::CollectPileLines(ETLWPileKind PileKind, TArray<FText>& OutLines)
+void ATLWGameModeBase::CollectPileCards(ETLWPileKind PileKind, TArray<FTLWPileCardView>& OutCards)
 {
-	OutLines.Reset();
+	OutCards.Reset();
 	TLW::FMatch* Match = Session.GetMatch();
 	if (Match == nullptr)
 	{
@@ -282,19 +460,43 @@ void ATLWGameModeBase::CollectPileLines(ETLWPileKind PileKind, TArray<FText>& Ou
 	const TLW::FCombatState& State = Match->GetState();
 	const TLW::FFactionState& Player = State.GetFaction(TLW::EFaction::Player);
 
+	auto AddDefinition = [&OutCards](const TLW::FCardDefinition& Definition)
+	{
+		FTLWPileCardView View;
+		View.Name = Definition.DisplayName;
+		View.Cost = Definition.Cost;
+		View.Attack = Definition.Attack;
+		View.Health = Definition.Health;
+		View.Shield = Definition.Shield;
+		View.Description = Definition.RulesText;
+		OutCards.Add(View);
+	};
+
+	auto AddInstance = [&OutCards](const TLW::FCardInstance& Card)
+	{
+		FTLWPileCardView View;
+		View.Name = Card.Definition.DisplayName;
+		View.Cost = Card.Definition.Cost;
+		View.Attack = Card.GetAttack();
+		View.Health = Card.GetHealth();
+		View.Shield = Card.GetShield();
+		View.Description = Card.Definition.RulesText;
+		OutCards.Add(View);
+	};
+
 	switch (PileKind)
 	{
 	case ETLWPileKind::DrawPile:
 		for (const TLW::FCardDefinition& Definition : Player.Deck.GetDrawPile())
 		{
-			OutLines.Add(DefinitionLine(Definition));
+			AddDefinition(Definition);
 		}
 		break;
 
 	case ETLWPileKind::DiscardPile:
 		for (const TLW::FCardDefinition& Definition : Player.Deck.GetDiscardPile())
 		{
-			OutLines.Add(DefinitionLine(Definition));
+			AddDefinition(Definition);
 		}
 		break;
 
@@ -302,13 +504,13 @@ void ATLWGameModeBase::CollectPileLines(ETLWPileKind PileKind, TArray<FText>& Ou
 	default:
 		for (const TLW::FCardInstance& Card : Player.Hand.GetCards())
 		{
-			OutLines.Add(FText::FromString(FString::Printf(TEXT("[手牌] %s"), *CardLine(Card).ToString())));
+			AddInstance(Card);
 		}
 		for (int32 LaneIndex = 0; LaneIndex < TLW::Rules::LaneCount; ++LaneIndex)
 		{
 			if (const TLW::FCardInstance* Card = State.GetBoard().GetCard(TLW::EFaction::Player, static_cast<TLW::ELane>(LaneIndex)))
 			{
-				OutLines.Add(FText::FromString(FString::Printf(TEXT("[场上] %s"), *CardLine(*Card).ToString())));
+				AddInstance(*Card);
 			}
 		}
 		break;
@@ -371,22 +573,11 @@ void ATLWGameModeBase::HandlePauseResumeClicked()
 	HidePauseMenu();
 }
 
-void ATLWGameModeBase::HandlePauseRestartClicked()
+void ATLWGameModeBase::HandlePauseReloadClicked()
 {
+	// 只有自动存档：这颗按钮的语义是「读回最近一次自动存档」
 	HidePauseMenu();
-	Session.StartCurrentMatch();
-	RefreshUI();
-}
-
-void ATLWGameModeBase::HandlePauseSaveClicked()
-{
-	// 存档系统还没做：先明确拒绝，避免看起来像已经存了
-	UE_LOG(LogTemp, Warning, TEXT("TLW UI：存档功能尚未接入"));
-}
-
-void ATLWGameModeBase::HandlePauseLoadClicked()
-{
-	UE_LOG(LogTemp, Warning, TEXT("TLW UI：读档功能尚未接入"));
+	ContinueGame();
 }
 
 void ATLWGameModeBase::HandlePauseMainMenuClicked()
@@ -435,7 +626,153 @@ void ATLWGameModeBase::HandleHandCardClicked(UTLWCardWidget* Card)
 	}
 
 	int32 Rejection = 0;
-	PlayCard(Card->CardSlotIndex, LaneIndex, Rejection);
+	const bool bPlayed = PlayCard(Card->CardSlotIndex, LaneIndex, Rejection);
+	UE_LOG(LogTemp, Display, TEXT("TLW UI：手牌点击 下标=%d 落点=%d 成功=%d 拒绝码=%d"),
+		Card->CardSlotIndex, LaneIndex, bPlayed ? 1 : 0, Rejection);
+	RefreshUI();
+}
+
+int32 ATLWGameModeBase::PreviewPlay(int32 HandIndex, int32 LaneIndex) const
+{
+	TLW::FMatch* Match = const_cast<TLW::FSession&>(Session).GetMatch();
+	if (Match == nullptr || LaneIndex < 0 || LaneIndex >= TLW::Rules::LaneCount)
+	{
+		return static_cast<int32>(TLW::EPlayRejection::NoLegalTarget);
+	}
+
+	TLW::FPlayRequest Request;
+	Request.HandIndex = HandIndex;
+	Request.Lane = static_cast<TLW::ELane>(LaneIndex);
+	return static_cast<int32>(TLW::FPlayValidator::Validate(Match->GetState(), TLW::EFaction::Player, Request));
+}
+
+void ATLWGameModeBase::HandleHandDragBegan(int32 HandIndex, FVector2D ScreenPosition)
+{
+	if (BattleWidget == nullptr)
+	{
+		return;
+	}
+
+	DraggingHandIndex = HandIndex;
+	PendingLaneIndex = INDEX_NONE;
+	bPendingValid = false;
+	BattleWidget->BeginAim(ScreenPosition);
+}
+
+void ATLWGameModeBase::HandleHandDragUpdated(int32 HandIndex, FVector2D ScreenPosition)
+{
+	if (BattleWidget == nullptr)
+	{
+		return;
+	}
+
+	TLW::FMatch* Match = Session.GetMatch();
+	if (Match == nullptr)
+	{
+		return;
+	}
+
+	TLW::FCombatState& State = Match->GetState();
+	const TLW::FCardInstance* Instance = State.GetFaction(TLW::EFaction::Player).Hand.GetAt(HandIndex);
+	if (Instance == nullptr)
+	{
+		return;
+	}
+
+	const bool bNeedsTarget = Instance->Definition.Type == TLW::ECardType::Minion
+		|| Instance->Definition.TargetKind != TLW::ETargetKind::None;
+
+	// 该牌要求落在哪一侧：随从与「指向己方」都要己方卡位，「指向敌方」要敌方卡位
+	TLW::EFaction RequiredSide = TLW::EFaction::Player;
+	if (Instance->Definition.Type != TLW::ECardType::Minion
+		&& Instance->Definition.TargetKind == TLW::ETargetKind::EnemyMinion)
+	{
+		RequiredSide = TLW::EFaction::Opponent;
+	}
+
+	TLW::EFaction HitSide = TLW::EFaction::Player;
+	TLW::ELane HitLane = TLW::ELane::Left;
+	UTLWCardWidget* HitCard = BattleWidget->HitTestBoardCard(ScreenPosition, HitSide, HitLane);
+
+	int32 LaneIndex = INDEX_NONE;
+	bool bValid = false;
+
+	if (bNeedsTarget)
+	{
+		// 命中卡位且「侧」正确，才继续问规则层
+		if (HitCard != nullptr && HitSide == RequiredSide)
+		{
+			LaneIndex = static_cast<int32>(HitLane);
+			bValid = PreviewPlay(HandIndex, LaneIndex) == static_cast<int32>(TLW::EPlayRejection::None);
+		}
+	}
+	else
+	{
+		// 无目标卡：拖到棋盘区域松手即生效，落点由规则层的自动选路给
+		const bool bOverBoard = BattleWidget->IsPointerOverBoard(ScreenPosition);
+		LaneIndex = TLW::UI::PickLaneForCard(State, TLW::EFaction::Player, *Instance);
+		bValid = bOverBoard && LaneIndex != INDEX_NONE
+			&& PreviewPlay(HandIndex, LaneIndex) == static_cast<int32>(TLW::EPlayRejection::None);
+	}
+
+	PendingLaneIndex = bValid ? LaneIndex : INDEX_NONE;
+	bPendingValid = bValid;
+
+	BattleWidget->UpdateAim(ScreenPosition, bValid);
+
+	// 命中哪一侧就高亮哪一侧：侧不对时该卡位变红，提示「放错了」
+	if (HitCard != nullptr)
+	{
+		const bool bSideOk = !bNeedsTarget || HitSide == RequiredSide;
+		BattleWidget->HighlightDropTarget(true, HitSide, HitLane, bSideOk && bValid);
+	}
+	else
+	{
+		BattleWidget->HighlightDropTarget(false, HitSide, HitLane, false);
+		if (bNeedsTarget)
+		{
+			BattleWidget->LogBoardCardRects(ScreenPosition);
+		}
+	}
+
+	// 诊断：把命中结果与指针打出来，定位「明明在卡位上却没命中」的问题
+	if (!bValid)
+	{
+		const int32 ProbeLane = (HitCard != nullptr) ? static_cast<int32>(HitLane) : 0;
+		UE_LOG(LogTemp, Display, TEXT("TLW UI：拖拽未通过 牌=%s 类型=%d 目标类型=%d 需侧=%d 命中=%s 侧=%d 路=%d 拒绝码=%d"),
+			*Instance->Definition.DisplayName.ToString(),
+			static_cast<int32>(Instance->Definition.Type),
+			static_cast<int32>(Instance->Definition.TargetKind),
+			static_cast<int32>(RequiredSide),
+			HitCard ? TEXT("是") : TEXT("否"),
+			static_cast<int32>(HitSide), static_cast<int32>(HitLane),
+			PreviewPlay(HandIndex, ProbeLane));
+	}
+}
+
+void ATLWGameModeBase::HandleHandDragEnded(int32 HandIndex, FVector2D ScreenPosition, bool bCancelled)
+{
+	if (BattleWidget != nullptr)
+	{
+		BattleWidget->EndAim();
+	}
+
+	const bool bValid = bPendingValid && PendingLaneIndex != INDEX_NONE && !bCancelled;
+	const int32 LaneIndex = PendingLaneIndex;
+
+	DraggingHandIndex = INDEX_NONE;
+	PendingLaneIndex = INDEX_NONE;
+	bPendingValid = false;
+
+	if (!bValid)
+	{
+		UE_LOG(LogTemp, Display, TEXT("TLW UI：拖拽取消 下标=%d 指针=(%.0f, %.0f)"), HandIndex, ScreenPosition.X, ScreenPosition.Y);
+		return;
+	}
+
+	int32 Rejection = 0;
+	const bool bPlayed = PlayCard(HandIndex, LaneIndex, Rejection);
+	UE_LOG(LogTemp, Display, TEXT("TLW UI：拖拽出牌 下标=%d 落点=%d 成功=%d 拒绝码=%d"), HandIndex, LaneIndex, bPlayed ? 1 : 0, Rejection);
 	RefreshUI();
 }
 
@@ -448,6 +785,11 @@ bool ATLWGameModeBase::StartNewRun(int32 Seed)
 	}
 	const bool bOk = Session.StartNewRun(Library, Seed, StatsFactory.Get());
 	RefreshUI();
+	if (bOk)
+	{
+		// 进入战斗时自动存档
+		AutosaveNow();
+	}
 	return bOk;
 }
 

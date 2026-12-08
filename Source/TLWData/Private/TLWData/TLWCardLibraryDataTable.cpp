@@ -1,5 +1,7 @@
 #include "TLWData/TLWCardLibraryDataTable.h"
 
+#include "TLWCore/TLWRulesConstants.h"
+
 #include "Engine/DataTable.h"
 #include "TLWData/TLWCardTableRow.h"
 #include "TLWData/TLWOpponentTableRow.h"
@@ -134,7 +136,17 @@ namespace TLW
 
 	void FCardLibraryDataTable::GetStarterDeck(TArray<FName>& OutCardIds) const
 	{
-		OutCardIds = StarterDeckCardIds;
+		OutCardIds.Reset();
+		if (StarterDeckCardIds.Num() == 0)
+		{
+			return;
+		}
+
+		// 起始行按顺序循环铺满到 Rules::StarterDeckSize（当前 50 张，用于界面与牌库压力测试）
+		for (int32 Index = 0; Index < Rules::StarterDeckSize; ++Index)
+		{
+			OutCardIds.Add(StarterDeckCardIds[Index % StarterDeckCardIds.Num()]);
+		}
 	}
 
 	int32 FCardLibraryDataTable::NumCards() const { return Cards.Num(); }

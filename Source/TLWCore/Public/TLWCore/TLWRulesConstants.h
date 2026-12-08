@@ -22,11 +22,20 @@ namespace TLW
 		inline constexpr int32 PlayerOpeningHand = 4;
 		inline constexpr int32 OpponentOpeningHand = 3;
 		inline constexpr int32 DrawPerTurn = 1;
-		inline constexpr int32 HandLimit = 6;
+		inline constexpr int32 HandLimit = 10;
 
 		// —— 牌组（第 3 节）——
-		inline constexpr int32 StarterDeckSize = 12;
-		inline constexpr int32 DeckSizeLimit = 16;
+		inline constexpr int32 StarterDeckSize = 50;
+		inline constexpr int32 DeckSizeLimit = StarterDeckSize + 4; // 设计关系：起始 + 4 张成长（12→16；当前 50→54）
+
+	/** 每场战斗种子的偏移步长：同一轮里三场不会抽到完全相同的手牌 */
+	inline constexpr int32 MatchSeedStride = 977;
+
+	/** 本场战斗的随机种子：读档必须用同一个值重开，抽牌堆才一致 */
+	inline int32 MakeMatchSeed(int32 RunSeed, int32 MatchIndex)
+	{
+		return RunSeed + MatchIndex * MatchSeedStride;
+	}
 
 		// —— 轮回 / 灯（第 2、8 节）——
 		inline constexpr int32 TotalMatches = 3;

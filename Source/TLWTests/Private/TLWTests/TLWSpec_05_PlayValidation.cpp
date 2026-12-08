@@ -48,13 +48,16 @@ bool FTLWSpec_05_PlayValidation::RunTest(const FString& Parameters)
 	TestTrue(TEXT("路已被占用被拒"), FPlayValidator::Validate(State, EFaction::Player, FPlayRequest(0, ELane::Left)) == EPlayRejection::LaneOccupied);
 	TestTrue(TEXT("同卡换一路可以出"), FPlayValidator::Validate(State, EFaction::Player, FPlayRequest(0, ELane::Right)) == EPlayRejection::None);
 
-	for (int32 Index = 0; Index < 5; ++Index)
+	// 塞到满（上限由 Rules::HandLimit 决定，别写死张数）
+	int32 FillerIndex = 0;
+	while (!Player.Hand.IsFull() && FillerIndex < Rules::HandLimit * 2)
 	{
 		FCardInstance Filler;
-		Filler.ResetForPlay(Test::MakeCard(FName(*FString::Printf(TEXT("Filler%d"), Index)), 1, 1, 1), EFaction::Player, 610 + Index);
+		Filler.ResetForPlay(Test::MakeCard(FName(*FString::Printf(TEXT("Filler%d"), FillerIndex)), 1, 1, 1), EFaction::Player, 610 + FillerIndex);
 		Player.Hand.AddCard(Filler);
+		++FillerIndex;
 	}
-	TestTrue(TEXT("手牌已满 6 张"), Player.Hand.IsFull());
+	TestTrue(TEXT("手牌已塞满到上限"), Player.Hand.IsFull());
 	TestTrue(TEXT("手牌满不阻碍出牌（出牌让手牌变少）"), FPlayValidator::Validate(State, EFaction::Player, FPlayRequest(0, ELane::Right)) == EPlayRejection::None);
 
 	State.SetResult(EMatchResult::PlayerWon);

@@ -22,7 +22,8 @@ namespace TLW
 
 		const FFactionState& Faction = State.GetFaction(Side);
 		const FCardInstance* Card = Faction.Hand.GetAt(Request.HandIndex);
-		if (Card == nullptr || !Card->IsAlive())
+		// 手牌里用 IsPlayable：法术卡没有生命值，IsAlive 会把它误判成不可出
+		if (Card == nullptr || !Card->IsPlayable())
 		{
 			return EPlayRejection::CardNotInHand;
 		}

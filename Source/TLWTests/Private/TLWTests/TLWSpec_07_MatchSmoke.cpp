@@ -30,7 +30,7 @@ bool FTLWSpec_07_MatchSmoke::RunTest(const FString& Parameters)
 		Deck.Add(TEXT("Grunt"));
 		Deck.Add(TEXT("Bruiser"));
 	}
-	TestEqual(TEXT("测试牌组 12 张"), Deck.Num(), Rules::StarterDeckSize);
+	TestEqual(TEXT("测试牌组 12 张（自建，不跟随全局起始牌组常量）"), Deck.Num(), 12);
 
 	FOpponentProfile Profile;
 	Profile.Id = TEXT("TestOpponent");

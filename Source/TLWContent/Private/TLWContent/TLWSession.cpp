@@ -4,7 +4,9 @@
 #include "TLWContent/TLWOpponentRules.h"
 #include "TLWContent/TLWRunState.h"
 #include "TLWCore/TLWCardLibrary.h"
+#include "TLWCore/TLWRulesConstants.h"
 #include "TLWCore/TLWCardStats.h"
+#include "TLWCore/TLWRulesConstants.h"
 #include "TLWCore/TLWCombatState.h"
 #include "TLWRules/TLWMatch.h"
 #include "TLWRules/TLWTurnEngine.h"
@@ -33,7 +35,51 @@ namespace TLW
 		return StartCurrentMatch();
 	}
 
-	bool FSession::StartCurrentMatch()
+	bool FSession::RestoreFromSaveData(const FCardLibrary& InLibrary, const FRunSaveData& Data, IMatchValueFactory* InStatsFactory)
+	{
+		Library = &InLibrary;
+		StatsFactory = InStatsFactory;
+		Seed = Data.Seed;
+
+		RunState = MakeUnique<FRunState>();
+		if (!RunState->RestoreFromSaveData(Data))
+		{
+			RunState.Reset();
+			return false;
+		}
+
+		// 存档里的战斗种子优先：它就是当初开出这副手牌的那个种子
+		return StartCurrentMatch(Data.BattleSeed);
+	}
+
+	int32 FSession::GetSeed() const
+	{
+		return Seed;
+	}
+
+	int32 FSession::GetMatchSeed() const
+	{
+		if (!RunState.IsValid())
+		{
+			return Seed;
+		}
+		return Rules::MakeMatchSeed(Seed, RunState->GetMatchIndex());
+	}
+
+	EBattlePhase FSession::GetBattlePhase() const
+	{
+		if (IsMatchActive())
+		{
+			return EBattlePhase::InBattle;
+		}
+		if (Match.IsValid() && Match->IsFinished() && !bSettledForCurrentMatch)
+		{
+			return EBattlePhase::ChoosingReward;
+		}
+		return EBattlePhase::BattleFinished;
+	}
+
+	bool FSession::StartCurrentMatch(int32 BattleSeedOverride)
 	{
 		if (Library == nullptr || RunState == nullptr)
 		{
@@ -56,8 +102,8 @@ namespace TLW
 		Match = MakeUnique<FMatch>();
 		bSettledForCurrentMatch = false;
 
-		// 每场的种子略有偏移，同一轮里三场不会抽到完全相同的手牌
-		const int32 MatchSeed = Seed + MatchIndex * 977;
+		// 每场的种子略有偏移；读档时用存档里的原值，抽牌堆才会一致
+		const int32 MatchSeed = (BattleSeedOverride != 0) ? BattleSeedOverride : Rules::MakeMatchSeed(Seed, MatchIndex);
 		return Match->Setup(
 			CurrentOpponent,
 			*Library,
