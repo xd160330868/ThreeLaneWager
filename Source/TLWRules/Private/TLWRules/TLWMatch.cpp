@@ -1,6 +1,7 @@
 #include "TLWRules/TLWMatch.h"
 
 #include "TLWCore/TLWCardLibrary.h"
+#include "TLWCore/TLWCardStats.h"
 #include "TLWCore/TLWOpponentProfile.h"
 #include "TLWRules/TLWOpponentRuleHooks.h"
 
@@ -33,7 +34,8 @@ namespace TLW
 		const FCardLibrary& InLibrary,
 		const TArray<FName>& PlayerDeckCardIds,
 		int32 Seed,
-		TUniquePtr<IOpponentRuleHook> InRuleHook)
+		TUniquePtr<IOpponentRuleHook> InRuleHook,
+		ICardStatsFactory* StatsFactory)
 	{
 		TArray<FCardDefinition> PlayerDeck;
 		TArray<FCardDefinition> OpponentDeck;
@@ -56,7 +58,8 @@ namespace TLW
 			Rules::PlayerMaxEnergy,
 			OpponentDeck,
 			Profile.EnergyPerTurn,
-			Seed);
+			Seed,
+			StatsFactory);
 
 		Engine.StartMatch();
 		return true;

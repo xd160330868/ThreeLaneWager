@@ -47,7 +47,7 @@ namespace TLW
 	{
 		if (FCardInstance* Target = State.GetBoard().GetCard(Side, TargetLane))
 		{
-			Target->Attack += Amount;
+			Target->AddAttack(Amount);
 		}
 	}
 
@@ -56,7 +56,7 @@ namespace TLW
 		// 护盾可叠加（第 5.1 节）
 		if (FCardInstance* Target = State.GetBoard().GetCard(Side, TargetLane))
 		{
-			Target->Shield += Amount;
+			Target->AddShield(Amount);
 		}
 	}
 

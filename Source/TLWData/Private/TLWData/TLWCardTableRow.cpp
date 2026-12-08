@@ -1,8 +1,9 @@
 #include "TLWData/TLWCardTableRow.h"
 
+#include "TLWCore/TLWGameplayTags.h"
+
 namespace
 {
-	const TCHAR* ChargeTagName = TEXT("Card.Keyword.Charge");
 
 	TLW::EEffectKind ToCoreEffectKind(ETLWCardEffectKind Kind)
 	{
@@ -40,7 +41,7 @@ namespace
 
 bool FTLWCardTableRow::HasCharge() const
 {
-	return Keywords.HasTagExact(FGameplayTag::RequestGameplayTag(ChargeTagName, false));
+	return Keywords.HasTagExact(TLWTag::Card_Keyword_Charge);
 }
 
 bool FTLWCardTableRow::Validate(FString& OutError) const

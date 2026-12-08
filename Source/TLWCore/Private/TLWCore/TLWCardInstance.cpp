@@ -2,27 +2,55 @@
 
 namespace TLW
 {
-	bool FCardInstance::IsAlive() const
+	int32 FCardInstance::GetAttack() const { return Stats.IsValid() ? Stats->GetAttack() : 0; }
+	int32 FCardInstance::GetHealth() const { return Stats.IsValid() ? Stats->GetHealth() : 0; }
+	int32 FCardInstance::GetShield() const { return Stats.IsValid() ? Stats->GetShield() : 0; }
+	int32 FCardInstance::GetMaxHealth() const { return Stats.IsValid() ? Stats->GetMaxHealth() : 0; }
+
+	bool FCardInstance::IsAlive() const { return Stats.IsValid() && Stats->GetHealth() > 0; }
+
+	int32 FCardInstance::GetPowerScore() const { return GetAttack() + GetHealth(); }
+
+	FDamageOutcome FCardInstance::ApplyDamage(int32 Amount)
 	{
-		return Health > 0;
+		if (!Stats.IsValid())
+		{
+			return FDamageOutcome();
+		}
+		return Stats->ApplyDamage(Amount);
 	}
 
-	int32 FCardInstance::GetPowerScore() const
+	void FCardInstance::AddAttack(int32 Amount)
 	{
-		// 第 6.2 节【镐头】：攻击 + 生命
-		return Attack + Health;
+		if (Stats.IsValid())
+		{
+			Stats->AddAttack(Amount);
+		}
 	}
 
-	void FCardInstance::ResetForPlay(const FCardDefinition& InDefinition, EFaction InOwner, int32 InInstanceId)
+	void FCardInstance::AddShield(int32 Amount)
+	{
+		if (Stats.IsValid())
+		{
+			Stats->AddShield(Amount);
+		}
+	}
+
+	void FCardInstance::ResetForPlay(const FCardDefinition& InDefinition, EFaction InOwner, int32 InInstanceId, ICardStatsFactory* StatsFactory)
 	{
 		Definition = InDefinition;
 		Owner = InOwner;
 		InstanceId = InInstanceId;
 
-		Attack = Definition.Attack;
-		Health = Definition.Health;
-		MaxHealth = Definition.Health;
-		Shield = Definition.Shield;
+		// 数值来源：有工厂（GAS）就走工厂，否则用内存实现
+		if (StatsFactory != nullptr)
+		{
+			Stats = StatsFactory->CreateStats(Definition);
+		}
+		if (!Stats.IsValid())
+		{
+			Stats = MakeShared<FPlainCardStats>(Definition.Attack, Definition.Health, Definition.Shield);
+		}
 
 		// 冲锋牌进场当回合就能攻击，其余要等下一个自己的回合（第 4 节：冲锋）
 		bSummoningSick = !Definition.bCharge;

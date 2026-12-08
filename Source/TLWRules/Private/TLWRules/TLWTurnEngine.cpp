@@ -152,7 +152,7 @@ namespace TLW
 			{
 				continue;
 			}
-			Card->Attack += Card->Definition.TriggerMagnitude;
+			Card->AddAttack(Card->Definition.TriggerMagnitude);
 		}
 	}
 

@@ -26,8 +26,8 @@ bool FTLWSpec_02_DamageAndScale::RunTest(const FString& Parameters)
 		TestEqual(TEXT("生命只掉 1 点"), Hit3.HealthLost, 1);
 		TestEqual(TEXT("无溢出"), Hit3.Overflow, 0);
 		TestFalse(TEXT("未阵亡"), Hit3.bLethal);
-		TestEqual(TEXT("剩余生命 5"), Card.Health, 5);
-		TestEqual(TEXT("护盾耗尽为 0"), Card.Shield, 0);
+		TestEqual(TEXT("剩余生命 5"), Card.GetHealth(), 5);
+		TestEqual(TEXT("护盾耗尽为 0"), Card.GetShield(), 0);
 	}
 
 	{
@@ -39,7 +39,7 @@ bool FTLWSpec_02_DamageAndScale::RunTest(const FString& Parameters)
 		TestEqual(TEXT("生命吃满 2 点"), Hit5.HealthLost, 2);
 		TestEqual(TEXT("溢出 2 点"), Hit5.Overflow, 2);
 		TestTrue(TEXT("被打死"), Hit5.bLethal);
-		TestEqual(TEXT("生命归零"), Card.Health, 0);
+		TestEqual(TEXT("生命归零"), Card.GetHealth(), 0);
 	}
 
 	{
@@ -47,7 +47,7 @@ bool FTLWSpec_02_DamageAndScale::RunTest(const FString& Parameters)
 		Card.ResetForPlay(Test::MakeCard(TEXT("Tough"), 3, 3, 4, false, 0), EFaction::Player, 3);
 		const FDamageResult Zero = FDamageResolver::ApplyToCard(Card, 0);
 		TestEqual(TEXT("0 点伤害什么都不做"), Zero.Overflow + Zero.HealthLost + Zero.ShieldAbsorbed, 0);
-		TestEqual(TEXT("生命不变"), Card.Health, 4);
+		TestEqual(TEXT("生命不变"), Card.GetHealth(), 4);
 	}
 
 	FCombatState State;

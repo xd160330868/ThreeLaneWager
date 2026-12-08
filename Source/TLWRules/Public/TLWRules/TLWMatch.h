@@ -28,7 +28,8 @@ namespace TLW
 			const FCardLibrary& InLibrary,
 			const TArray<FName>& PlayerDeckCardIds,
 			int32 Seed,
-			TUniquePtr<class IOpponentRuleHook> InRuleHook = nullptr);
+			TUniquePtr<class IOpponentRuleHook> InRuleHook = nullptr,
+			class ICardStatsFactory* StatsFactory = nullptr);
 
 		FCombatState& GetState();
 		const FCombatState& GetState() const;

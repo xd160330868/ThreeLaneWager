@@ -8,7 +8,7 @@ public class TLWCore : ModuleRules
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
 
-		PublicDependencyModuleNames.AddRange(new string[] { "Core" });
+		PublicDependencyModuleNames.AddRange(new string[] { "Core", "GameplayTags" });
 		PrivateDependencyModuleNames.AddRange(new string[] { });
 	}
 }

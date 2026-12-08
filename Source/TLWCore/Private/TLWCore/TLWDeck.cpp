@@ -58,7 +58,7 @@ namespace TLW
 
 		const FCardDefinition Definition = DrawPile[0];
 		DrawPile.RemoveAt(0);
-		OutCard.ResetForPlay(Definition, OwnerSide, NextInstanceId++);
+		OutCard.ResetForPlay(Definition, OwnerSide, NextInstanceId++, StatsFactory);
 		return true;
 	}
 

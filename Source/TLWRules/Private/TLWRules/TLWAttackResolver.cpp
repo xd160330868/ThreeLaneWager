@@ -45,7 +45,7 @@ namespace TLW
 			if (Defender != nullptr && Defender->IsAlive())
 			{
 				Step.VictimInstanceId = Defender->InstanceId;
-				const FDamageResult Damage = FDamageResolver::ApplyToCard(*Defender, Attacker->Attack);
+				const FDamageResult Damage = FDamageResolver::ApplyToCard(*Defender, Attacker->GetAttack());
 				Step.bVictimDied = Damage.bLethal;
 
 				if (Damage.bLethal)
@@ -60,7 +60,7 @@ namespace TLW
 			else
 			{
 				// 对位为空：全额推动。人格的【抽成】只在这里生效（第 6.3 节）
-				ScalePushAmount = Attacker->Attack;
+				ScalePushAmount = Attacker->GetAttack();
 				if (RuleHook != nullptr)
 				{
 					ScalePushAmount = RuleHook->ModifyEmptyLaneScalePush(State, AttackerSide, ScalePushAmount);

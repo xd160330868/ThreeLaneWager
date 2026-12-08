@@ -9,7 +9,7 @@ namespace TLW
 	{
 		int32 EffectiveHealth(const FCardInstance& Card)
 		{
-			return FMath::Max(0, Card.Health) + FMath::Max(0, Card.Shield);
+			return FMath::Max(0, Card.GetHealth()) + FMath::Max(0, Card.GetShield());
 		}
 
 		int32 CheapestOtherCost(const FHand& Hand, int32 SkipHandIndex)

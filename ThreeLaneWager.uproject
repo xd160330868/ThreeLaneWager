@@ -35,6 +35,11 @@
 			"LoadingPhase": "Default"
 		},
 		{
+			"Name": "TLWAbilities",
+			"Type": "Runtime",
+			"LoadingPhase": "Default"
+		},
+		{
 			"Name": "TLWEditor",
 			"Type": "Editor",
 			"LoadingPhase": "PostEngineInit"

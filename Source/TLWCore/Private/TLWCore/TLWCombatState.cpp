@@ -8,13 +8,17 @@ namespace TLW
 		int32 InPlayerMaxEnergy,
 		const TArray<FCardDefinition>& OpponentDeck,
 		int32 InOpponentMaxEnergy,
-		int32 InSeed)
+		int32 InSeed,
+		ICardStatsFactory* StatsFactory)
 	{
 		Board.Reset();
 		Scale.SetValue(OpeningScale);
 
 		Factions[0].Initialize(EFaction::Player, InPlayerMaxEnergy, PlayerDeck, InSeed);
 		Factions[1].Initialize(EFaction::Opponent, InOpponentMaxEnergy, OpponentDeck, InSeed);
+
+		Factions[0].Deck.StatsFactory = StatsFactory;
+		Factions[1].Deck.StatsFactory = StatsFactory;
 
 		Phase = EMatchPhase::NotStarted;
 		Result = EMatchResult::InProgress;

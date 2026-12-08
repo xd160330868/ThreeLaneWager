@@ -25,7 +25,8 @@ namespace TLW
 			int32 InPlayerMaxEnergy,
 			const TArray<FCardDefinition>& OpponentDeck,
 			int32 InOpponentMaxEnergy,
-			int32 InSeed);
+			int32 InSeed,
+			ICardStatsFactory* StatsFactory = nullptr);
 
 		FBoard& GetBoard();
 		const FBoard& GetBoard() const;

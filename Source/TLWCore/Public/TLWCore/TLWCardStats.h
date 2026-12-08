@@ -1,0 +1,70 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "TLWCore/TLWCardDefinition.h"
+
+namespace TLW
+{
+	/** 一次伤害结算的分解（第 11 节第 2 条：先扣护盾，再扣生命，溢出推秤）。 */
+	struct FDamageOutcome
+	{
+		int32 ShieldAbsorbed = 0;
+		int32 HealthLost = 0;
+		int32 Overflow = 0;
+		bool bLethal = false;
+	};
+
+	/**
+	 * 卡牌数值的端口。
+	 * 游戏里由 GAS 的 AttributeSet 实现（TLWAbilities 的 FTLWGasCardStats），
+	 * 没有 UWorld 的规则推演/测试用 FPlainCardStats。规则层只认这个接口。
+	 */
+	class TLWCORE_API ICardStats
+	{
+	public:
+		virtual ~ICardStats();
+
+		virtual int32 GetAttack() const = 0;
+		virtual int32 GetHealth() const = 0;
+		virtual int32 GetMaxHealth() const = 0;
+		virtual int32 GetShield() const = 0;
+
+		/** 先扣护盾再扣生命，返回本次结算的分解（溢出/阵亡都在里面） */
+		virtual FDamageOutcome ApplyDamage(int32 Amount) = 0;
+
+		virtual void AddAttack(int32 Amount) = 0;
+		virtual void AddShield(int32 Amount) = 0;
+	};
+
+	/** 内存实现：规则逻辑测试与 AI 推演用，不涉及 UObject。 */
+	class TLWCORE_API FPlainCardStats : public ICardStats
+	{
+	public:
+		FPlainCardStats(int32 InAttack, int32 InHealth, int32 InShield);
+
+		virtual int32 GetAttack() const override;
+		virtual int32 GetHealth() const override;
+		virtual int32 GetMaxHealth() const override;
+		virtual int32 GetShield() const override;
+		virtual FDamageOutcome ApplyDamage(int32 Amount) override;
+		virtual void AddAttack(int32 Amount) override;
+		virtual void AddShield(int32 Amount) override;
+
+	private:
+		int32 Attack = 0;
+		int32 Health = 0;
+		int32 MaxHealth = 0;
+		int32 ShieldValue = 0;
+	};
+
+	/**
+	 * 造数值的工厂。规则层在抽牌/生成卡实例时用它，
+	 * 于是「权威在 GAS」与「规则可单测」能同时成立。
+	 */
+	class TLWCORE_API ICardStatsFactory
+	{
+	public:
+		virtual ~ICardStatsFactory();
+		virtual TSharedPtr<ICardStats> CreateStats(const FCardDefinition& Definition) = 0;
+	};
+}

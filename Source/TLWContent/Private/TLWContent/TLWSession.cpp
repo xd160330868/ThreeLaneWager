@@ -4,6 +4,7 @@
 #include "TLWContent/TLWOpponentRules.h"
 #include "TLWContent/TLWRunState.h"
 #include "TLWCore/TLWCardLibrary.h"
+#include "TLWCore/TLWCardStats.h"
 #include "TLWCore/TLWCombatState.h"
 #include "TLWRules/TLWMatch.h"
 #include "TLWRules/TLWTurnEngine.h"
@@ -14,10 +15,11 @@ namespace TLW
 
 	FSession::~FSession() = default;
 
-	bool FSession::StartNewRun(const FCardLibrary& InLibrary, int32 InSeed)
+	bool FSession::StartNewRun(const FCardLibrary& InLibrary, int32 InSeed, ICardStatsFactory* InStatsFactory)
 	{
 		Library = &InLibrary;
 		Seed = InSeed;
+		StatsFactory = InStatsFactory;
 
 		TArray<FName> StarterDeck;
 		InLibrary.GetStarterDeck(StarterDeck);
@@ -61,7 +63,8 @@ namespace TLW
 			*Library,
 			RunState->GetPlayerDeck(),
 			MatchSeed,
-			CreateOpponentRuleHook(CurrentOpponent.Rule));
+			CreateOpponentRuleHook(CurrentOpponent.Rule),
+			StatsFactory);
 	}
 
 	bool FSession::IsMatchActive() const

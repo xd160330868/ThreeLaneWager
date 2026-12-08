@@ -39,6 +39,11 @@ bool ATLWGameModeBase::EnsureLibraryLoaded()
 	}
 
 	Library.Initialize(Cards, Opponents, Rewards, TArray<FName>());
+
+	if (StatsFactory.IsValid() == false && GetWorld() != nullptr)
+	{
+		StatsFactory = MakeUnique<TLW::FGasStatsFactory>(GetWorld());
+	}
 	return true;
 }
 
@@ -49,7 +54,7 @@ bool ATLWGameModeBase::StartNewRun(int32 Seed)
 	{
 		return false;
 	}
-	return Session.StartNewRun(Library, Seed);
+	return Session.StartNewRun(Library, Seed, StatsFactory.Get());
 }
 
 bool ATLWGameModeBase::RestartCurrentMatch()

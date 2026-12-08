@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/GameModeBase.h"
+#include "TLWAbilities/TLWGasCardStats.h"
 #include "TLWContent/TLWSession.h"
 #include "TLWData/TLWCardLibraryDataTable.h"
 #include "TLWGameModeBase.generated.h"
@@ -79,5 +80,8 @@ private:
 
 	TLW::FCardLibraryDataTable Library;
 	TLW::FSession Session;
+
+	/** 数值权威：世界里为每张上场的卡生成 Actor，规则层通过它读写攻/血/盾 */
+	TUniquePtr<TLW::FGasStatsFactory> StatsFactory;
 	int32 CurrentSeed = 1;
 };

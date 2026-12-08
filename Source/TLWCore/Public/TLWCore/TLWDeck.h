@@ -17,6 +17,9 @@ namespace TLW
 		/** 牌主，抽出来的卡自动归属该方（手牌 / 场上的 FXxx 都带 Owner） */
 		EFaction OwnerSide = EFaction::Player;
 
+		/** 数值来源工厂：游戏里由 GAS 提供，测试留空即用内存实现 */
+		ICardStatsFactory* StatsFactory = nullptr;
+
 		void Initialize(const TArray<FCardDefinition>& Definitions, int32 InSeed);
 
 		int32 NumDrawPile() const;

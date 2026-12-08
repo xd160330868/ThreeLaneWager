@@ -21,7 +21,7 @@ namespace TLW
 		~FSession();
 
 		/** 按种子开新一轮：牌组取库里的起始牌组，第 1 场立即开局 */
-		bool StartNewRun(const FCardLibrary& InLibrary, int32 InSeed);
+		bool StartNewRun(const FCardLibrary& InLibrary, int32 InSeed, class ICardStatsFactory* StatsFactory = nullptr);
 		/** 开/重开当前场（输一场灭灯后重打也走这条） */
 		bool StartCurrentMatch();
 
@@ -45,6 +45,7 @@ namespace TLW
 		void RunOpponentTurn();
 
 		const FCardLibrary* Library = nullptr;
+		class ICardStatsFactory* StatsFactory = nullptr;
 		TUniquePtr<FRunState> RunState;
 		TUniquePtr<FMatch> Match;
 		FOpponentProfile CurrentOpponent;

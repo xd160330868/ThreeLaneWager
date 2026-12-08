@@ -2,12 +2,13 @@
 
 #include "CoreMinimal.h"
 #include "TLWCore/TLWCardDefinition.h"
+#include "TLWCore/TLWCardStats.h"
 
 namespace TLW
 {
 	/**
-	 * 场上 / 手牌 / 牌堆里的一张运行时卡。
-	 * 「伤害累计在牌上」（第 4 节第 4 步）：Attack / Health / Shield 是可变状态，Definition 只读。
+	 * 手牌 / 牌堆 / 场上的一张卡。
+	 * 攻/血/盾不再存在这里：数值走 ICardStats 端口（游戏里是 GAS 的 AttributeSet）。
 	 */
 	struct TLWCORE_API FCardInstance
 	{
@@ -16,19 +17,31 @@ namespace TLW
 		EFaction Owner = EFaction::Player;
 		ELane Lane = ELane::Left;
 
-		int32 Attack = 0;
-		int32 Health = 0;
-		int32 MaxHealth = 0;
-		int32 Shield = 0;
+		/** 数值来源；抽牌时由 FDeck 按注入的工厂创建 */
+		TSharedPtr<ICardStats> Stats;
 
 		/** 冲锋牌进场当回合即可攻击；非冲锋要等到下一个己方回合（第 4 节：冲锋） */
 		bool bSummoningSick = true;
 		bool bHasAttackedThisTurn = false;
 
+		int32 GetAttack() const;
+		int32 GetHealth() const;
+		int32 GetShield() const;
+		int32 GetMaxHealth() const;
+
 		bool IsAlive() const;
 		/** 「攻击 + 生命」用于【镐头】的目标挑选（第 6.2 节） */
 		int32 GetPowerScore() const;
-		/** 进场初始化：拷贝静态值，冲锋牌清掉召唤失调 */
-		void ResetForPlay(const FCardDefinition& InDefinition, EFaction InOwner, int32 InInstanceId);
+
+		/** 一次伤害结算（先盾后血），返回值含溢出与阵亡 */
+		FDamageOutcome ApplyDamage(int32 Amount);
+		void AddAttack(int32 Amount);
+		void AddShield(int32 Amount);
+
+		/**
+		 * 进场初始化：拷贝静态值，冲锋牌清掉召唤失调。
+		 * StatsFactory 为空时用内存实现（规则测试），非空时由它造数值（GAS）。
+		 */
+		void ResetForPlay(const FCardDefinition& InDefinition, EFaction InOwner, int32 InInstanceId, ICardStatsFactory* StatsFactory = nullptr);
 	};
 }
