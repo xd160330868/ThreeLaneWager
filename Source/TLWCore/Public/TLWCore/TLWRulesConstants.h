@@ -25,8 +25,9 @@ namespace TLW
 		inline constexpr int32 HandLimit = 10;
 
 		// —— 牌组（第 3 节）——
-		inline constexpr int32 StarterDeckSize = 50;
-		inline constexpr int32 DeckSizeLimit = StarterDeckSize + 4; // 设计关系：起始 + 4 张成长（12→16；当前 50→54）
+		inline constexpr int32 StarterDeckSize = 10;
+		/** 牌组成长上限：与起始张数解耦，保留原来的 54（战后选牌不会再涨超过这个数） */
+		inline constexpr int32 DeckSizeLimit = 54;
 
 	/** 每场战斗种子的偏移步长：同一轮里三场不会抽到完全相同的手牌 */
 	inline constexpr int32 MatchSeedStride = 977;
@@ -39,7 +40,7 @@ namespace TLW
 
 		// —— 轮回 / 灯（第 2、8 节）——
 		inline constexpr int32 TotalMatches = 3;
-		inline constexpr int32 StartingLamps = 3;
+		// 灯的容错设计已删除：输掉一场就是本轮结束（玩家可读档重打，灯没有意义）
 
 		// —— 战后奖励（第 5.3 节）——
 		inline constexpr int32 RewardChoiceCount = 3;

@@ -89,7 +89,6 @@ bool FTLWSpec_14_SaveLoadDeterminism::RunTest(const FString& Parameters)
 	}
 
 	TestEqual(TEXT("场次一致"), Loaded.GetRunState()->GetMatchIndex(), Save.MatchIndex);
-	TestEqual(TEXT("剩余灯一致"), Loaded.GetRunState()->GetLampsRemaining(), Save.LampsRemaining);
 	TestEqual(TEXT("本场种子一致"), Loaded.GetMatchSeed(), Save.BattleSeed);
 	TestTrue(TEXT("对手一致"), Loaded.GetCurrentOpponent() != nullptr && Loaded.GetCurrentOpponent()->Id == Save.OpponentId);
 

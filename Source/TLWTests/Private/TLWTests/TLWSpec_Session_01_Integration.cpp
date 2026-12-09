@@ -110,17 +110,12 @@ bool FTLWSpec_Session_Integration::RunTest(const FString& Parameters)
 	TestTrue(TEXT("第 2 场人格带镐头"), Session.GetCurrentOpponent() != nullptr && Session.GetCurrentOpponent()->Rule == EOpponentRule::Pickaxe);
 	TestEqual(TEXT("第 2 场开秤 −1"), Session.GetMatch()->GetState().GetScale().GetValue(), -1);
 
-	// 输掉第 2 场：灭灯、重打本场
+	// 输掉第 2 场：本轮直接结束（没有灯的容错）
 	FMatch* Second = Session.GetMatch();
 	Second->GetState().SetResult(EMatchResult::OpponentWon);
-	TestTrue(TEXT("输一场后本轮继续（还有灯）"), Session.SettleMatchIfFinished());
-	TestEqual(TEXT("灭掉一盏灯"), Session.GetRunState()->GetLampsRemaining(), Rules::StartingLamps - 1);
-	TestEqual(TEXT("输一场后仍打第 2 场"), Session.GetRunState()->GetMatchIndex(), 1);
-
-	// 灯全部灭掉：本轮结束
-	Session.GetRunState()->RegisterMatchLoss();
-	Session.GetRunState()->RegisterMatchLoss();
-	TestTrue(TEXT("灯尽后本轮结束"), Session.IsRunOver());
+	TestFalse(TEXT("输一场后不再有下一场"), Session.SettleMatchIfFinished());
+	TestTrue(TEXT("输一场即本轮结束"), Session.IsRunOver());
+	TestFalse(TEXT("输掉不等于通关"), Session.IsRunCleared());
 
 	// 证明整条链路真的用 GAS 造过数值
 	TestTrue(TEXT("整轮里有卡牌数值由 GAS 工厂生成"), StatsFactory.GetSpawnedCount() > 0);

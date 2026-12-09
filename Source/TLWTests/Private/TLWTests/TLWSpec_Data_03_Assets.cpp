@@ -72,7 +72,7 @@ bool FTLWSpec_Data_Assets::RunTest(const FString& Parameters)
 	if (TestTrue(TEXT("屠夫查得到"), Library.FindOpponentProfile(TEXT("Butcher"), Butcher)))
 	{
 		TestEqual(TEXT("屠夫开秤 −1"), Butcher.OpeningScale, -1);
-		TestEqual(TEXT("屠夫每回合 4 能量"), Butcher.EnergyPerTurn, 4);
+		TestEqual(TEXT("屠夫每回合 3 能量（偏强已削弱）"), Butcher.EnergyPerTurn, 3);
 		TestTrue(TEXT("屠夫规则是镐头"), Butcher.Rule == EOpponentRule::Pickaxe);
 		TestEqual(TEXT("屠夫牌组 12 张"), Butcher.DeckCardIds.Num(), 12);
 		TestEqual(TEXT("屠夫侵略性 0.9"), Butcher.AiWeights.Aggression, 0.9f);

@@ -82,6 +82,9 @@ namespace TLW
 		int32 GetPendingRewardCount() const;
 		ERewardKind GetPendingRewardKind(int32 ItemIndex) const;
 		bool IsPendingRewardUsed(int32 ItemIndex) const;
+
+		/** 结束奖励选择：没领的条目作废，之后的存档不再停在「选奖励」阶段 */
+		void ClosePendingRewards();
 		int32 GetAddOfferIndexForItem(int32 ItemIndex) const;
 
 		bool HasPendingRewards() const;

@@ -8,9 +8,14 @@
 #include "TLWGame/TLWCardWidget.h"
 #include "TLWGame/TLWPauseMenuWidget.h"
 #include "TLWGame/TLWPileButtonWidget.h"
+#include "TLWGame/TLWEndWidget.h"
+#include "Components/Button.h"
+#include "Components/PanelWidget.h"
+#include "Components/TextBlock.h"
 #include "TLWGame/TLWPileScreenWidget.h"
 #include "TLWGame/TLWHandWidget.h"
 #include "TLWGame/TLWUiTargeting.h"
+#include "HAL/IConsoleManager.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "TLW_SLCodec.h"
 #include "TLWContent/TLWSaveData.h"
@@ -106,6 +111,213 @@ UTLWUIStackSubsystem* ATLWGameModeBase::GetUIStack() const
 TSubclassOf<UTLWUIScreen> ATLWGameModeBase::LoadScreenClass(const TCHAR* Path) const
 {
 	return LoadClass<UTLWUIScreen>(nullptr, Path);
+}
+
+namespace
+{
+	/** 按若干候选名找控件（WBP 里控件名与变量名可能大小写不同） */
+	UWidget* FindWidgetByNames(UUserWidget* Root, const TArray<FString>& Names)
+	{
+		if (Root == nullptr)
+		{
+			return nullptr;
+		}
+
+		for (const FString& Name : Names)
+		{
+			if (UWidget* Found = Root->GetWidgetFromName(FName(*Name)))
+			{
+				return Found;
+			}
+		}
+		return nullptr;
+	}
+
+	/** 递归收集控件树里的名字，用于"名字对不上"时直接看日志 */
+	void CollectWidgetNames(UWidget* Widget, TArray<FString>& OutNames, int32 Depth = 0)
+	{
+		if (Widget == nullptr || Depth > 6)
+		{
+			return;
+		}
+
+		OutNames.Add(FString::Printf(TEXT("%s(%s)"), *Widget->GetName(), *Widget->GetClass()->GetName()));
+
+		if (UPanelWidget* Panel = Cast<UPanelWidget>(Widget))
+		{
+			for (int32 Index = 0; Index < Panel->GetChildrenCount(); ++Index)
+			{
+				CollectWidgetNames(Panel->GetChildAt(Index), OutNames, Depth + 1);
+			}
+		}
+	}
+}
+
+void ATLWGameModeBase::ShowEndScreen(bool bPlayerWon)
+{
+	UTLWUIStackSubsystem* Stack = GetUIStack();
+	if (Stack == nullptr)
+	{
+		return;
+	}
+
+	// 已经在显示就不重复创建（文字与按钮绑定已经做过）
+	if (ActiveEndScreen.IsValid())
+	{
+		return;
+	}
+
+	// 资产可能在几个常见目录里，逐个试并打日志（找不到时能直接看出该改哪）
+	static const TCHAR* Candidates[] =
+	{
+		TEXT("/Game/UI/WBP_End.WBP_End_C"),
+		TEXT("/Game/UI/End/WBP_End.WBP_End_C"),
+		TEXT("/Game/UI/Menu/WBP_End.WBP_End_C"),
+		TEXT("/Game/UI/Menus/WBP_End.WBP_End_C"),
+	};
+
+	UClass* WidgetClass = nullptr;
+	const TCHAR* UsedPath = nullptr;
+	for (const TCHAR* Path : Candidates)
+	{
+		WidgetClass = LoadClass<UUserWidget>(nullptr, Path);
+		if (WidgetClass != nullptr)
+		{
+			UsedPath = Path;
+			break;
+		}
+	}
+
+	if (WidgetClass == nullptr)
+	{
+		UE_LOG(LogTemp, Error, TEXT("TLW 结算界面：找不到 /Game/UI/WBP_End（四个候选路径都不存在）"));
+		return;
+	}
+	UE_LOG(LogTemp, Display, TEXT("TLW 结算界面：使用 %s（父类 %s）"), UsedPath, *WidgetClass->GetSuperClass()->GetName());
+
+	// 父类是 UTLWUIScreen 就走 UI 栈（拿到层级与输入管理）；
+	// 否则直接挂到 Modal 层画布上，保证界面一样能出来。
+	UUserWidget* EndWidget = nullptr;
+	if (WidgetClass->IsChildOf(UTLWUIScreen::StaticClass()))
+	{
+		EndWidget = Stack->PushScreen(WidgetClass, ETLWUILayer::Modal, TEXT("End"));
+	}
+	else
+	{
+		EndWidget = CreateWidget<UUserWidget>(GetWorld(), WidgetClass);
+		if (EndWidget != nullptr)
+		{
+			EndWidget->AddToViewport(2000);
+			UE_LOG(LogTemp, Warning, TEXT("TLW 结算界面：WBP_End 的父类不是 UTLWUIScreen，已直接挂到 Viewport（建议把父类改成 UTLWEndWidget）"));
+		}
+	}
+
+	if (EndWidget == nullptr)
+	{
+		UE_LOG(LogTemp, Error, TEXT("TLW 结算界面：创建 WBP_End 失败"));
+		return;
+	}
+
+	ActiveEndScreen = EndWidget;
+
+	// 按控件名绑定（父类不必是 UTLWEndWidget）。控件名大小写在 WBP 里可能不同，给几个候选。
+	int32 MissingCount = 0;
+
+	if (UTextBlock* ResultText = Cast<UTextBlock>(FindWidgetByNames(EndWidget, { TEXT("WinOrLose"), TEXT("winOrLose"), TEXT("WinOrLoseText"), TEXT("ResultText") })))
+	{
+		ResultText->SetText(FText::FromString(bPlayerWon ? TEXT("你赢了") : TEXT("你输了")));
+	}
+	else
+	{
+		++MissingCount;
+		UE_LOG(LogTemp, Warning, TEXT("TLW 结算界面：没找到结果文本（WinOrLose）"));
+	}
+
+	if (UButton* PlayAgainButton = Cast<UButton>(FindWidgetByNames(EndWidget, { TEXT("PlayAgain"), TEXT("playAgain"), TEXT("PlayAgainButton") })))
+	{
+		PlayAgainButton->OnClicked.AddUniqueDynamic(this, &ATLWGameModeBase::HandleEndPlayAgain);
+	}
+	else
+	{
+		++MissingCount;
+		UE_LOG(LogTemp, Warning, TEXT("TLW 结算界面：没找到按钮 PlayAgain"));
+	}
+
+	if (UButton* ToMainMenuButton = Cast<UButton>(FindWidgetByNames(EndWidget, { TEXT("ToMainMenu"), TEXT("toMainMenu"), TEXT("ToMainMenuButton") })))
+	{
+		ToMainMenuButton->OnClicked.AddUniqueDynamic(this, &ATLWGameModeBase::HandleEndToMainMenu);
+	}
+	else
+	{
+		++MissingCount;
+		UE_LOG(LogTemp, Warning, TEXT("TLW 结算界面：没找到按钮 ToMainMenu"));
+	}
+
+	if (UButton* TryAgainButton = Cast<UButton>(FindWidgetByNames(EndWidget, { TEXT("TryAgain"), TEXT("tryAgain"), TEXT("TryAgainButton") })))
+	{
+		TryAgainButton->OnClicked.AddUniqueDynamic(this, &ATLWGameModeBase::HandleEndTryAgain);
+		TryAgainButton->SetVisibility(bPlayerWon ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
+	}
+	else
+	{
+		++MissingCount;
+		UE_LOG(LogTemp, Warning, TEXT("TLW 结算界面：没找到按钮 TryAgain"));
+	}
+
+	// 有名字对不上就把整棵控件树打出来，一眼就能看到真实名字
+	if (MissingCount > 0)
+	{
+		TArray<FString> WidgetNames;
+		CollectWidgetNames(EndWidget->GetRootWidget(), WidgetNames);
+		UE_LOG(LogTemp, Warning, TEXT("TLW 结算界面：控件树 = %s"), *FString::Join(WidgetNames, TEXT(" | ")));
+	}
+}
+
+void ATLWGameModeBase::HideEndScreen()
+{
+	if (UTLWUIStackSubsystem* Stack = GetUIStack())
+	{
+		if (UUserWidget* EndWidget = ActiveEndScreen.Get())
+		{
+			if (UTLWUIScreen* Screen = Cast<UTLWUIScreen>(EndWidget))
+			{
+				Stack->PopScreen(Screen);
+			}
+			else
+			{
+				EndWidget->RemoveFromParent();
+			}
+		}
+	}
+	ActiveEndScreen.Reset();
+}
+
+void ATLWGameModeBase::HandleEndPlayAgain()
+{
+	HideEndScreen();
+	ShowBattleWidget();
+	StartNewGame();
+	RefreshUI();
+}
+
+void ATLWGameModeBase::HandleEndToMainMenu()
+{
+	HideEndScreen();
+	ShowMainMenu();
+}
+
+void ATLWGameModeBase::HandleEndTryAgain()
+{
+	HideEndScreen();
+
+	// 读档回到本场开打前，再重开这一场（种子连同存档一起恢复）
+	if (!ContinueGame())
+	{
+		UE_LOG(LogTemp, Warning, TEXT("TLW 结算界面：重打失败（读不到存档）"));
+		return;
+	}
+	ShowBattleWidget();
+	RefreshUI();
 }
 
 void ATLWGameModeBase::ShowRewardScreen()
@@ -367,7 +579,9 @@ void ATLWGameModeBase::HandleDeckSelectionConfirmed(const TArray<int32>& Selecte
 void ATLWGameModeBase::HandleRewardContinue()
 {
 	// 领完奖励 → 进下一场（此刻才真正开下一场，并自动存档）
+	// 没领的条目在这里作废：否则存档会停在「选奖励」阶段，输掉下一场重打时会回到旧奖励界面
 	HideRewardScreen();
+	Session.ClosePendingRewards();
 	Session.StartCurrentMatch();
 	AutosaveNow();
 	RefreshUI();
@@ -471,6 +685,13 @@ bool ATLWGameModeBase::ContinueGame()
 	}
 
 	ShowBattleWidget();
+
+	// 读档回到本场开局：上一场的战报留着只会误导
+	if (BattleWidget != nullptr)
+	{
+		BattleWidget->ClearTurnLog();
+	}
+
 	RefreshUI();
 
 	// 存档停在「选奖励」阶段 → 直接把奖励界面摆出来
@@ -671,30 +892,42 @@ void ATLWGameModeBase::RefreshUI()
 
 	// 秤：−10…+10 归一化到 0…1
 	const int32 ScaleValue = State.GetScale().GetValue();
-	const float Normalized = (ScaleValue - TLW::Rules::ScaleMin) / static_cast<float>(TLW::Rules::ScaleMax - TLW::Rules::ScaleMin);
-	BattleWidget->SetScale(ScaleValue, Normalized);
+	if (ScaleValue != LastScaleValue)
+	{
+		LastScaleValue = ScaleValue;
+		const float Normalized = (ScaleValue - TLW::Rules::ScaleMin) / static_cast<float>(TLW::Rules::ScaleMax - TLW::Rules::ScaleMin);
+		BattleWidget->SetScale(ScaleValue, Normalized);
+	}
 
 	if (const TLW::FOpponentProfile* Profile = Session.GetCurrentOpponent())
 	{
-		BattleWidget->SetOpponentInfo(Profile->DisplayName, Profile->RulesText);
-
-		// 换对手 → 战报清零，避免上一场的记录混进这一场
+		// 换对手才刷新文案与战报：同一个人格每帧重设文本没有意义
 		if (Profile->Id != LastOpponentId)
 		{
 			LastOpponentId = Profile->Id;
+			BattleWidget->SetOpponentInfo(Profile->DisplayName, Profile->RulesText);
 			BattleWidget->ClearTurnLog();
+
+			// 换场次了：回合数与按钮文字一起重置
+			LastEndTurnLabelTurn = INDEX_NONE;
 		}
 	}
 
 	const TLW::FFactionState& Player = State.GetFaction(TLW::EFaction::Player);
 	const TLW::FFactionState& Opponent = State.GetFaction(TLW::EFaction::Opponent);
-	BattleWidget->SetResources(
-		Opponent.Deck.NumDrawPile(),
-		RunState->GetLampsRemaining(),
-		Player.GetEnergy(),
-		Player.GetMaxEnergy(),
-		Player.Deck.NumDrawPile(),
-		Player.Deck.NumDiscardPile());
+	// 资源栏只在数值变化时推（能量、抽/弃牌张数不会每帧都变）
+	{
+		const int32 Energy = Player.GetEnergy();
+		const int32 MaxEnergy = Player.GetMaxEnergy();
+		const int32 DrawPile = Player.Deck.NumDrawPile();
+		const int32 DiscardPile = Player.Deck.NumDiscardPile();
+		if (Energy != LastResources.Energy || MaxEnergy != LastResources.MaxEnergy
+			|| DrawPile != LastResources.DrawPile || DiscardPile != LastResources.DiscardPile)
+		{
+			LastResources = { Energy, MaxEnergy, DrawPile, DiscardPile };
+			BattleWidget->SetResources(Energy, MaxEnergy, DrawPile, DiscardPile);
+		}
+	}
 
 	// 场上六格
 	for (int32 SideIndex = 0; SideIndex < 2; ++SideIndex)
@@ -727,13 +960,37 @@ void ATLWGameModeBase::RefreshUI()
 							: 0;
 					}
 				}
-				BattleWidget->SetBoardCard(Side, Lane, false, Card->Definition.DisplayName, Card->Definition.Cost,
-					Card->GetAttack(), Card->GetHealth(), Card->GetShield(), Card->Definition.RulesText,
-					Card->Definition.Type == TLW::ECardType::Minion, RemainingAttacks, Card->AttacksPerTurn);
+				// 内容没变就不重设：SetBoardCard 每次都会重建文本，没必要每帧做
+				FTLWBoardSlotSignature Signature;
+				Signature.CardId = Card->Definition.Id;
+				Signature.Cost = Card->Definition.Cost;
+				Signature.Attack = Card->GetAttack();
+				Signature.Health = Card->GetHealth();
+				Signature.Shield = Card->GetShield();
+				Signature.RemainingAttacks = RemainingAttacks;
+				Signature.bEmpty = false;
+				Signature.bInitialized = true;
+
+				FTLWBoardSlotSignature& Cached = LastBoardSlots[SideIndex * TLW::Rules::LaneCount + LaneIndex];
+				if (!(Cached == Signature))
+				{
+					Cached = Signature;
+					BattleWidget->SetBoardCard(Side, Lane, false, Card->Definition.DisplayName, Card->Definition.Cost,
+						Card->GetAttack(), Card->GetHealth(), Card->GetShield(), Card->Definition.RulesText,
+						Card->Definition.Type == TLW::ECardType::Minion, RemainingAttacks, Card->AttacksPerTurn);
+				}
 			}
 			else
 			{
-				BattleWidget->SetBoardCard(Side, Lane, true, FText::GetEmpty(), 0, 0, 0, 0, FText::GetEmpty());
+				FTLWBoardSlotSignature& Cached = LastBoardSlots[SideIndex * TLW::Rules::LaneCount + LaneIndex];
+				if (!Cached.bInitialized || !Cached.bEmpty)
+				{
+					FTLWBoardSlotSignature EmptySignature;
+					EmptySignature.bEmpty = true;
+					EmptySignature.bInitialized = true;
+					Cached = EmptySignature;
+					BattleWidget->SetBoardCard(Side, Lane, true, FText::GetEmpty(), 0, 0, 0, 0, FText::GetEmpty());
+				}
 			}
 		}
 	}
@@ -760,7 +1017,19 @@ void ATLWGameModeBase::RefreshUI()
 
 	if (UTLWHandWidget* HandWidget = BattleWidget->GetHandWidget())
 	{
-		HandWidget->SetHandCards(HandViews);
+		// 手牌签名：牌序、每张的 Id 与数值都没变就不重设
+		FString HandSignature;
+		for (const TLW::FCardInstance& Card : Hand)
+		{
+			HandSignature += FString::Printf(TEXT("%s:%d/%d/%d/%d;"), *Card.Definition.Id.ToString(),
+				Card.GetAttack(), Card.GetHealth(), Card.GetShield(), Card.Definition.Cost);
+		}
+
+		if (HandSignature != LastHandSignature)
+		{
+			LastHandSignature = HandSignature;
+			HandWidget->SetHandCards(HandViews);
+		}
 	}
 	else
 	{
@@ -782,13 +1051,24 @@ void ATLWGameModeBase::RefreshUI()
 	if (UTLWActionButtonWidget* EndTurn = BattleWidget->GetEndTurnButton())
 	{
 		EndTurn->SetInteractable(!Match->IsFinished() && State.GetSideToAct() == TLW::EFaction::Player);
+
+		// 文字只在回合数变化时改一次（每帧生成 FString 是白花的开销）
+		if (State.GetTurnNumber() != LastEndTurnLabelTurn)
+		{
+			LastEndTurnLabelTurn = State.GetTurnNumber();
+			BattleWidget->SetEndTurnLabel(LastEndTurnLabelTurn);
+		}
 	}
 
-	// 开发期证据：PIE 里能直接从日志确认数据真的灌进了界面
-	UE_LOG(LogTemp, Display, TEXT("TLW UI：秤=%d 能量=%d/%d 手牌=%d 牌库=%d 弃牌=%d 对手牌库=%d 灯=%d 回合=%d"),
-		ScaleValue, Player.GetEnergy(), Player.GetMaxEnergy(), Player.Hand.Num(),
-		Player.Deck.NumDrawPile(), Player.Deck.NumDiscardPile(), Opponent.Deck.NumDrawPile(),
-		RunState->GetLampsRemaining(), RunState->GetMatchIndex());
+	// 开发期证据：默认不打日志（每帧 Printf + 日志 IO 是真实开销），要看时开 CVar
+	static const auto CVarLogRefresh = IConsoleManager::Get().FindTConsoleVariableDataInt(TEXT("TLW.LogUIRefresh"));
+	if (CVarLogRefresh != nullptr && CVarLogRefresh->GetValueOnGameThread() != 0)
+	{
+		UE_LOG(LogTemp, Display, TEXT("TLW UI：秤=%d 能量=%d/%d 手牌=%d 牌库=%d 弃牌=%d 对手牌库=%d 场次=%d"),
+			ScaleValue, Player.GetEnergy(), Player.GetMaxEnergy(), Player.Hand.Num(),
+			Player.Deck.NumDrawPile(), Player.Deck.NumDiscardPile(), Opponent.Deck.NumDrawPile(),
+			RunState->GetMatchIndex());
+	}
 }
 
 void ATLWGameModeBase::HandleEndTurnClicked()
@@ -820,20 +1100,9 @@ void ATLWGameModeBase::HandleEndTurnClicked()
 void ATLWGameModeBase::HandleTurnSequenceFinished()
 {
 	// 演出播完：这时候状态与界面才对齐，结算与存档都放这里（Q5：演出播完再存档）
-	if (Session.SettleMatchIfFinished())
+	if (TrySettleMatch())
 	{
-		// 自动存档先落到「刚打完」这个阶段
-		AutosaveNow();
-
-		if (Session.HasPendingRewards())
-		{
-			// 有奖励待领：先弹奖励界面，玩家点「继续」才进下一场
-			ShowRewardScreen();
-			return;
-		}
-
-		Session.StartCurrentMatch();
-		AutosaveNow();
+		return;
 	}
 
 	RefreshUI();
@@ -842,6 +1111,49 @@ void ATLWGameModeBase::HandleTurnSequenceFinished()
 	{
 		EndTurn->SetInteractable(true);
 	}
+}
+
+bool ATLWGameModeBase::TrySettleMatch()
+{
+	// 幂等：已经结算过的场次会返回 false
+	const bool bNeedsNextMatch = Session.SettleMatchIfFinished();
+	if (!bNeedsNextMatch && !Session.IsRunCleared() && !Session.IsRunOver())
+	{
+		return false;
+	}
+
+	// 通关：没有下一场了（不写死场数，判据就是「本局已通关」）
+	if (Session.IsRunCleared())
+	{
+		// 这一局已经结束，存档没有继续的意义
+		if (UTLWSaveLoadInGameSubsystem* Facade = GetSaveFacade())
+		{
+			Facade->DeleteSave();
+		}
+		ShowEndScreen(true);
+		return true;
+	}
+
+	// 失败：出现结算界面，并保留「开打前」的存档供重打
+	if (Session.IsRunOver())
+	{
+		ShowEndScreen(false);
+		return true;
+	}
+
+	// 自动存档先落到「刚打完」这个阶段
+	AutosaveNow();
+
+	if (Session.HasPendingRewards())
+	{
+		// 有奖励待领：先弹奖励界面，玩家点「继续」才进下一场
+		ShowRewardScreen();
+		return true;
+	}
+
+	Session.StartCurrentMatch();
+	AutosaveNow();
+	return true;
 }
 
 void ATLWGameModeBase::HandleDeckClicked()
@@ -1129,7 +1441,22 @@ void ATLWGameModeBase::HandleHandDragBegan(int32 HandIndex, FVector2D ScreenPosi
 	DraggingHandIndex = HandIndex;
 	PendingLaneIndex = INDEX_NONE;
 	bPendingValid = false;
-	BattleWidget->BeginAim(ScreenPosition);
+
+	// 无目标卡（自动选路）不需要箭头指示，那是多余的信息
+	bool bNeedsTarget = true;
+	if (TLW::FMatch* Match = Session.GetMatch())
+	{
+		if (const TLW::FCardInstance* Instance = Match->GetState().GetFaction(TLW::EFaction::Player).Hand.GetAt(HandIndex))
+		{
+			bNeedsTarget = Instance->Definition.Type == TLW::ECardType::Minion
+				|| Instance->Definition.GetRequiredTargetKind() != TLW::ETargetKind::None;
+		}
+	}
+
+	if (bNeedsTarget)
+	{
+		BattleWidget->BeginAim(ScreenPosition);
+	}
 }
 
 void ATLWGameModeBase::HandleHandDragUpdated(int32 HandIndex, FVector2D ScreenPosition)
@@ -1191,7 +1518,19 @@ void ATLWGameModeBase::HandleHandDragUpdated(int32 HandIndex, FVector2D ScreenPo
 	PendingLaneIndex = bValid ? LaneIndex : INDEX_NONE;
 	bPendingValid = bValid;
 
-	BattleWidget->UpdateAim(ScreenPosition, bValid);
+	if (bNeedsTarget)
+	{
+		BattleWidget->UpdateAim(ScreenPosition, bValid);
+	}
+
+	// 无目标卡不属于任何一路：不点亮卡位
+	if (!bNeedsTarget)
+	{
+		BattleWidget->HighlightDropTarget(false, HitSide, HitLane, false);
+		PendingLaneIndex = bValid ? LaneIndex : INDEX_NONE;
+		bPendingValid = bValid;
+		return;
+	}
 
 	// 命中哪一侧就高亮哪一侧：侧不对时该卡位变红，提示「放错了」
 	if (HitCard != nullptr)
@@ -1269,6 +1608,13 @@ bool ATLWGameModeBase::StartNewRun(int32 Seed)
 bool ATLWGameModeBase::RestartCurrentMatch()
 {
 	const bool bOk = Session.StartCurrentMatch();
+	// 重开本场：旧战报清掉，否则回到同一个人格时看起来像没重开
+	if (BattleWidget != nullptr)
+	{
+		BattleWidget->ClearTurnLog();
+	}
+	// 开打即存档：输掉这一场后「重打」要能回到本场开局
+	AutosaveNow();
 	RefreshUI();
 	return bOk;
 }
@@ -1296,8 +1642,32 @@ bool ATLWGameModeBase::PlayCard(int32 HandIndex, int32 LaneIndex, int32& OutReje
 
 	if (Rejection == TLW::EPlayRejection::None && BattleWidget != nullptr && !PlayedName.IsEmpty())
 	{
-		const TCHAR* LaneName = (LaneIndex == 0) ? TEXT("左路") : ((LaneIndex == 1) ? TEXT("中路") : TEXT("右路"));
-		BattleWidget->AddReportLine(FText::FromString(FString::Printf(TEXT("你打出 %s 到%s"), *PlayedName.ToString(), LaneName)), true);
+		// 无目标卡不属于任何一路，战报里只说「你打出 X」
+		bool bNeedsTarget = false;
+		if (TLW::FMatch* Match = Session.GetMatch())
+		{
+			if (const TLW::FCardInstance* Played = Match->GetState().GetFaction(TLW::EFaction::Player).Hand.GetAt(HandIndex))
+			{
+				bNeedsTarget = Played->Definition.Type == TLW::ECardType::Minion
+					|| Played->Definition.GetRequiredTargetKind() != TLW::ETargetKind::None;
+			}
+		}
+
+		if (bNeedsTarget)
+		{
+			const TCHAR* LaneName = (LaneIndex == 0) ? TEXT("左路") : ((LaneIndex == 1) ? TEXT("中路") : TEXT("右路"));
+			BattleWidget->AddReportLine(FText::FromString(FString::Printf(TEXT("你打出 %s 到%s"), *PlayedName.ToString(), LaneName)), true);
+		}
+		else
+		{
+			BattleWidget->AddReportLine(FText::FromString(FString::Printf(TEXT("你打出 %s"), *PlayedName.ToString())), true);
+		}
+	}
+
+	// 出牌本身可能直接定胜负（例如推秤把指针推到头）：当场结算，不要等结束回合
+	if (Rejection == TLW::EPlayRejection::None && TrySettleMatch())
+	{
+		return true;
 	}
 
 	return Rejection == TLW::EPlayRejection::None;
@@ -1315,6 +1685,7 @@ bool ATLWGameModeBase::AdvanceAfterMatch()
 		return false;
 	}
 	const bool bOk = Session.StartCurrentMatch();
+	AutosaveNow();
 	RefreshUI();
 	return bOk;
 }
@@ -1341,12 +1712,6 @@ int32 ATLWGameModeBase::GetMatchIndex() const
 {
 	const TLW::FRunState* RunState = const_cast<TLW::FSession&>(Session).GetRunState();
 	return (RunState != nullptr) ? RunState->GetMatchIndex() : 0;
-}
-
-int32 ATLWGameModeBase::GetLampsRemaining() const
-{
-	const TLW::FRunState* RunState = const_cast<TLW::FSession&>(Session).GetRunState();
-	return (RunState != nullptr) ? RunState->GetLampsRemaining() : 0;
 }
 
 bool ATLWGameModeBase::IsMatchActive() const { return Session.IsMatchActive(); }

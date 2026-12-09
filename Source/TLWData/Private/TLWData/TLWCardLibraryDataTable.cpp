@@ -39,7 +39,11 @@ namespace TLW
 
 				if (Row->bStarter)
 				{
-					StarterDeckCardIds.Add(Definition.Id);
+					// 只有标了「进初始牌组」的初始牌才发到手里（试金石这类调试牌不进）
+					if (Row->bInStarterDeck)
+					{
+						StarterDeckCardIds.Add(Definition.Id);
+					}
 		}
 		else
 		{
@@ -132,10 +136,10 @@ namespace TLW
 			return;
 		}
 
-		// 起始行按顺序循环铺满到 Rules::StarterDeckSize（当前 50 张，用于界面与牌库压力测试）
-		for (int32 Index = 0; Index < Rules::StarterDeckSize; ++Index)
+		// 每个「进初始牌组」的初始牌各一张（顺序按卡表行序）；数量由数据决定，别再代码里铺满
+		for (const FName& CardId : StarterDeckCardIds)
 		{
-			OutCardIds.Add(StarterDeckCardIds[Index % StarterDeckCardIds.Num()]);
+			OutCardIds.Add(CardId);
 		}
 	}
 

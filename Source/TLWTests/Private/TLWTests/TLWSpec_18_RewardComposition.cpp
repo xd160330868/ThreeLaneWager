@@ -141,6 +141,26 @@ bool FTLWSpec_18_RewardComposition::RunTest(const FString& Parameters)
 		TestEqual(TEXT("读档后加牌次数一致"), Reloaded.GetAddRewardsRemaining(), 1);
 	}
 
+	// —— 点「继续」后：没领的奖励作废，存档不再停在「选奖励」阶段 ——
+	{
+		TLW::Test::FInMemoryCardLibrary CloseLibrary = MakeCompositionLibrary();
+		TLW::FSession CloseSession;
+		TestTrue(TEXT("新轮开局"), CloseSession.StartNewRun(CloseLibrary, 4242));
+
+		TLW::FMatch* CloseMatch = CloseSession.GetMatch();
+		if (TestNotNull(TEXT("有对局"), CloseMatch))
+		{
+			CloseMatch->GetState().SetResult(TLW::EMatchResult::PlayerWon);
+			CloseSession.SettleMatchIfFinished();
+			TestTrue(TEXT("胜利后有奖励待领"), CloseSession.HasPendingRewards());
+			TestTrue(TEXT("阶段是选奖励"), CloseSession.GetBattlePhase() == TLW::EBattlePhase::ChoosingReward);
+
+			CloseSession.ClosePendingRewards();
+			TestFalse(TEXT("关闭后不再有待领奖励"), CloseSession.HasPendingRewards());
+			TestTrue(TEXT("阶段回到战斗中"), CloseSession.GetBattlePhase() != TLW::EBattlePhase::ChoosingReward);
+		}
+	}
+
 	return true;
 }
 

@@ -75,7 +75,6 @@ bool FTLWSpec_13_SaveModule::RunTest(const FString& Parameters)
 	Run.BattleSeed = TLW::Rules::MakeMatchSeed(4242, 1);
 	Run.BattlePhase = EBattlePhase::ChoosingReward;
 	Run.OpponentId = TEXT("Butcher");
-	Run.LampsRemaining = 2;
 	Run.PlayerDeck.Add(TEXT("CardA"));
 
 	TArray<uint8> RunBytes;

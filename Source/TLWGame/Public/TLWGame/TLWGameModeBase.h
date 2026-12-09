@@ -61,9 +61,6 @@ public:
 	int32 GetMatchIndex() const;
 
 	UFUNCTION(BlueprintPure, Category = "TLW|State")
-	int32 GetLampsRemaining() const;
-
-	UFUNCTION(BlueprintPure, Category = "TLW|State")
 	bool IsMatchActive() const;
 
 	UFUNCTION(BlueprintPure, Category = "TLW|State")
@@ -123,6 +120,13 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category = "TLW|UI")
 	void HideRewardScreen();
+
+	/** 结算界面：bPlayerWon 决定文字（你赢了 / 你输了）与「重打」按钮是否出现 */
+	UFUNCTION(BlueprintCallable, Category = "TLW|UI")
+	void ShowEndScreen(bool bPlayerWon);
+
+	UFUNCTION(BlueprintCallable, Category = "TLW|UI")
+	void HideEndScreen();
 
 	/** 显示主界面（标题 / 开始新游戏 / 继续游戏 / 退出游戏） */
 	UFUNCTION(BlueprintCallable, Category = "TLW|UI")
@@ -187,6 +191,11 @@ private:
 	UFUNCTION() void HandleDeckClicked();
 	UFUNCTION() void HandleDiscardClicked();
 	UFUNCTION() void HandlePauseClicked();
+
+	// —— 结算界面的三个按钮 ——
+	UFUNCTION() void HandleEndPlayAgain();
+	UFUNCTION() void HandleEndToMainMenu();
+	UFUNCTION() void HandleEndTryAgain();
 	UFUNCTION() void HandleHandCardClicked(UTLWCardWidget* Card);
 
 	/** 手牌拖拽三段：开始画箭头、移动算落点、松手结算 */
@@ -199,6 +208,9 @@ private:
 
 	/** 回合演出播完：这时候才结算 / 存档 / 刷新 */
 	UFUNCTION() void HandleTurnSequenceFinished();
+
+	/** 本场若已结束就结算：通关→删档+结算界面；失败→结算界面；否则奖励/下一场。返回是否已处理 */
+	bool TrySettleMatch();
 
 	UFUNCTION() void HandleMainMenuNewGame();
 	UFUNCTION() void HandleMainMenuContinue();
@@ -228,6 +240,45 @@ private:
 	TWeakObjectPtr<UTLWRewardWidget> ActiveRewardScreen;
 	TWeakObjectPtr<UTLWSelectRewardWidget> ActiveSelectScreen;
 	TWeakObjectPtr<UTLWPileScreenWidget> ActivePileScreen;
+	TWeakObjectPtr<class UUserWidget> ActiveEndScreen;
+
+	/** 界面缓存：只在数值真的变化时才推给 WBP，避免每帧重复生成文本 */
+	mutable int32 LastEndTurnLabelTurn = INDEX_NONE;
+	struct FTLWResourceSnapshot
+	{
+		int32 Energy = INDEX_NONE;
+		int32 MaxEnergy = INDEX_NONE;
+		int32 DrawPile = INDEX_NONE;
+		int32 DiscardPile = INDEX_NONE;
+	};
+	mutable FTLWResourceSnapshot LastResources;
+
+	struct FTLWBoardSlotSignature
+	{
+		FName CardId;
+		int32 Cost = 0;
+		int32 Attack = 0;
+		int32 Health = 0;
+		int32 Shield = 0;
+		int32 RemainingAttacks = 0;
+		bool bEmpty = true;
+
+		/** 是否已经推过一次：默认构造是 false，保证首帧必定把占位卡清掉 */
+		bool bInitialized = false;
+
+		bool operator==(const FTLWBoardSlotSignature& Other) const
+		{
+			return bInitialized == Other.bInitialized
+				&& CardId == Other.CardId && Cost == Other.Cost && Attack == Other.Attack
+				&& Health == Other.Health && Shield == Other.Shield
+				&& RemainingAttacks == Other.RemainingAttacks && bEmpty == Other.bEmpty;
+		}
+	};
+
+	mutable FTLWBoardSlotSignature LastBoardSlots[6];
+	/** 空串等于"还没推过"，用这个哨兵保证首帧一定会推一次手牌 */
+	mutable FString LastHandSignature = TEXT("<未初始化>");
+	mutable int32 LastScaleValue = INDEX_NONE;
 	UFUNCTION() void HandlePauseMainMenuClicked();
 
 	/** 最近一次结束回合的过程记录（演出期间持有） */

@@ -41,9 +41,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "TLW|UI")
 	void SetOpponentInfo(const FText& Name, const FText& RulesText);
 
-	/** 资源栏：对手牌库、剩余灯、能量（牌堆张数由按钮自己显示） */
+	/** 资源栏：能量（牌堆张数由按钮自己显示） */
 	UFUNCTION(BlueprintCallable, Category = "TLW|UI")
-	void SetResources(int32 OpponentDeckCount, int32 Lamps, int32 Energy, int32 MaxEnergy, int32 DrawCount, int32 DiscardCount);
+	void SetResources(int32 Energy, int32 MaxEnergy, int32 DrawCount, int32 DiscardCount);
 
 	/** 场上一个卡位：bEmpty 时显示空态（EFaction/ELane 是纯 C++ 枚举，只能 C++ 调） */
 	void SetBoardCard(TLW::EFaction Side, TLW::ELane Lane, bool bEmpty, const FText& Name, int32 Cost, int32 Attack, int32 Health, int32 Shield, const FText& Description, bool bIsMinion = true, int32 RemainingAttacks = 0, int32 MaxAttacks = 1);
@@ -61,8 +61,8 @@ public:
 	/** 指针（屏幕坐标）落在哪个卡位上；返回空表示没落在任何卡位 */
 	UTLWCardWidget* HitTestBoardCard(const FVector2D& ScreenPosition, TLW::EFaction& OutSide, TLW::ELane& OutLane) const;
 
-	/** 指针是否落在棋盘区域内（无目标卡「拖到棋盘松手即生效」用） */
-	bool IsPointerOverBoard(const FVector2D& ScreenPosition) const { TLW::EFaction Side; TLW::ELane Lane; return HitTestBoardCard(ScreenPosition, Side, Lane) != nullptr; }
+	/** 指针是否落在棋盘区域内（无目标卡「拖到棋盘松手即生效」用）：以 BoardRow 的范围为准 */
+	bool IsPointerOverBoard(const FVector2D& ScreenPosition) const;
 
 	/** 诊断用：打印六个卡位的绝对矩形与指针是否命中 */
 	void LogBoardCardRects(const FVector2D& ScreenPosition) const;
@@ -103,6 +103,9 @@ public:
 	void AddReportLine(const FText& Line, bool bPlayerAction);
 
 	UTLWActionButtonWidget* GetEndTurnButton() const { return EndTurnButtonWidget; }
+
+	/** 结束回合按钮的文字：按本场回合数显示「结束第 X 回合」 */
+	void SetEndTurnLabel(int32 TurnNumber);
 	UTLWPileButtonWidget* GetDeckButton() const { return DeckButtonWidget; }
 	UTLWPileButtonWidget* GetDiscardButton() const { return DiscardButtonWidget; }
 	UTLWActionButtonWidget* GetPauseButton() const { return PauseButtonWidget; }
@@ -224,14 +227,13 @@ protected:
 	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "TLW|UI")
 	TObjectPtr<UTextBlock> OpponentRules;
 
-	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "TLW|UI")
-	TObjectPtr<UTextBlock> DeckInfo;
-
-	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "TLW|UI")
-	TObjectPtr<UTextBlock> Lamps;
 
 	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "TLW|UI")
 	TObjectPtr<UTextBlock> EnergyInfo;
+
+	/** 棋盘容器（WBP_Battle 里的 BoardRow）：无目标卡落在它上面就算数 */
+	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "TLW|UI")
+	TObjectPtr<UWidget> BoardRow;
 
 
 	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "TLW|UI")

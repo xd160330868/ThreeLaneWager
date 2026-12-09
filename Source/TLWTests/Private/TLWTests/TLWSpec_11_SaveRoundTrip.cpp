@@ -44,7 +44,6 @@ bool FTLWSpec_11_SaveRoundTrip::RunTest(const FString& Parameters)
 	TestEqual(TEXT("版本一致"), Loaded.SaveVersion, FRunSaveData::CurrentVersion);
 	TestEqual(TEXT("种子一致"), Loaded.Seed, Saved.Seed);
 	TestEqual(TEXT("场次一致"), Loaded.MatchIndex, Saved.MatchIndex);
-	TestEqual(TEXT("灯数一致"), Loaded.LampsRemaining, Saved.LampsRemaining);
 	TestEqual(TEXT("总回合数一致"), Loaded.TotalTurns, Saved.TotalTurns);
 	TestEqual(TEXT("用时一致"), Loaded.ElapsedSeconds, Saved.ElapsedSeconds);
 	TestTrue(TEXT("通关标记一致"), Loaded.bCleared == Saved.bCleared);
@@ -64,7 +63,6 @@ bool FTLWSpec_11_SaveRoundTrip::RunTest(const FString& Parameters)
 	FRunState Restored;
 	TestTrue(TEXT("恢复进 FRunState 成功"), Restored.RestoreFromSaveData(Loaded));
 	TestEqual(TEXT("恢复后场次一致"), Restored.GetMatchIndex(), Run.GetMatchIndex());
-	TestEqual(TEXT("恢复后灯数一致"), Restored.GetLampsRemaining(), Run.GetLampsRemaining());
 	TestEqual(TEXT("恢复后总回合数一致"), Restored.GetTotalTurns(), Run.GetTotalTurns());
 	TestEqual(TEXT("恢复后牌组张数一致"), Restored.GetPlayerDeck().Num(), Run.GetPlayerDeck().Num());
 

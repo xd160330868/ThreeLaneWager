@@ -98,6 +98,28 @@ UTLWCardWidget* UTLWBattleWidget::HitTestBoardCard(const FVector2D& ScreenPositi
 	return nullptr;
 }
 
+bool UTLWBattleWidget::IsPointerOverBoard(const FVector2D& ScreenPosition) const
+{
+	// 以棋盘容器（BoardRow）的范围为准：无目标卡只要落在这一块就生效
+	if (BoardRow != nullptr && BoardRow->GetCachedWidget().IsValid())
+	{
+		return BoardRow->GetCachedGeometry().IsUnderLocation(ScreenPosition);
+	}
+
+	// 没绑 BoardRow 时退回旧的「落在某个卡位上」判定
+	TLW::EFaction Side;
+	TLW::ELane Lane;
+	return HitTestBoardCard(ScreenPosition, Side, Lane) != nullptr;
+}
+
+void UTLWBattleWidget::SetEndTurnLabel(int32 TurnNumber)
+{
+	if (UTLWActionButtonWidget* EndTurn = EndTurnButtonWidget)
+	{
+		EndTurn->SetLabel(FText::FromString(FString::Printf(TEXT("结束第 %d 回合"), FMath::Max(1, TurnNumber))));
+	}
+}
+
 void UTLWBattleWidget::LogBoardCardRects(const FVector2D& ScreenPosition) const
 {
 	for (int32 SideIndex = 0; SideIndex < 2; ++SideIndex)
@@ -712,10 +734,8 @@ void UTLWBattleWidget::SetOpponentInfo(const FText& Name, const FText& RulesText
 	if (OpponentRules != nullptr) { OpponentRules->SetText(RulesText); }
 }
 
-void UTLWBattleWidget::SetResources(int32 OpponentDeckCount, int32 LampsCount, int32 Energy, int32 MaxEnergy, int32 DrawCount, int32 DiscardCount)
+void UTLWBattleWidget::SetResources(int32 Energy, int32 MaxEnergy, int32 DrawCount, int32 DiscardCount)
 {
-	if (DeckInfo != nullptr) { DeckInfo->SetText(FText::FromString(FString::Printf(TEXT("对手牌库 %d"), OpponentDeckCount))); }
-	if (Lamps != nullptr) { Lamps->SetText(FText::FromString(FString::Printf(TEXT("灯 %d"), LampsCount))); }
 	if (EnergyInfo != nullptr) { EnergyInfo->SetText(FText::FromString(FString::Printf(TEXT("能量 %d/%d"), Energy, MaxEnergy))); }
 	if (DeckButtonWidget != nullptr) { DeckButtonWidget->SetCount(DrawCount); }
 	if (DiscardButtonWidget != nullptr) { DiscardButtonWidget->SetCount(DiscardCount); }

@@ -86,6 +86,14 @@ bool FSession::IsPendingRewardUsed(int32 ItemIndex) const
 	return RunState == nullptr || RunState->IsPendingRewardUsed(ItemIndex);
 }
 
+void FSession::ClosePendingRewards()
+{
+	if (RunState != nullptr)
+	{
+		RunState->ClosePendingRewards();
+	}
+}
+
 int32 FSession::GetAddOfferIndexForItem(int32 ItemIndex) const
 {
 	return RunState != nullptr ? RunState->GetAddOfferIndexForItem(ItemIndex) : INDEX_NONE;

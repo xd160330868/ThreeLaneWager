@@ -16,10 +16,10 @@ namespace TLW
 		BattleFinished,
 	};
 
-	/** 存档快照（第 8 节末、第 11 节第 11 条）：场次、牌组、剩余灯、随机种子、本场开局信息。 */
+	/** 存档快照（第 8 节末、第 11 节第 11 条）：场次、牌组、随机种子、本场开局信息。 */
 	struct TLWCONTENT_API FRunSaveData
 	{
-		static constexpr int32 CurrentVersion = 4;
+		static constexpr int32 CurrentVersion = 5;
 
 		int32 SaveVersion = CurrentVersion;
 		int32 Seed = 0;
@@ -34,7 +34,6 @@ namespace TLW
 		/** 本场对手的人格 Id（读档时用来核对是不是同一场） */
 		FName OpponentId;
 
-		int32 LampsRemaining = 3;
 		int32 TotalTurns = 0;
 		double ElapsedSeconds = 0.0;
 		bool bCleared = false;

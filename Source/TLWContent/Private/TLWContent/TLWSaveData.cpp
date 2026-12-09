@@ -22,7 +22,12 @@ namespace TLW
 		{
 			BattlePhase = static_cast<EBattlePhase>(PhaseValue);
 		}
-		Ar << LampsRemaining;
+		// 版本 ≤4 的存档里有「剩余灯」；灯的设计已删除，读旧档时读掉丢弃
+		if (SaveVersion <= 4)
+		{
+			int32 LegacyLampsRemaining = 0;
+			Ar << LegacyLampsRemaining;
+		}
 		Ar << TotalTurns;
 		Ar << ElapsedSeconds;
 		Ar << bCleared;
@@ -85,6 +90,7 @@ namespace TLW
 
 	bool FRunSaveData::IsCompatible() const
 	{
-		return SaveVersion == CurrentVersion;
+		// 旧版本（≤4）仍可读：它们的「剩余灯」在反序列化时被丢弃
+		return SaveVersion >= 4 && SaveVersion <= CurrentVersion;
 	}
 }

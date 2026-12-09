@@ -10,7 +10,7 @@ namespace TLW
 	{
 		Seed = InSeed;
 		MatchIndex = 0;
-		LampsRemaining = Rules::StartingLamps;
+		bRunLost = false;
 		TotalTurns = 0;
 		ElapsedSeconds = 0.0;
 		bCleared = false;
@@ -24,8 +24,7 @@ namespace TLW
 
 	int32 FRunState::GetSeed() const { return Seed; }
 	int32 FRunState::GetMatchIndex() const { return MatchIndex; }
-	int32 FRunState::GetLampsRemaining() const { return LampsRemaining; }
-	bool FRunState::IsRunOver() const { return LampsRemaining <= 0; }
+	bool FRunState::IsRunOver() const { return bRunLost; }
 	bool FRunState::IsRunCleared() const { return bCleared; }
 	int32 FRunState::GetTotalTurns() const { return TotalTurns; }
 	double FRunState::GetElapsedSeconds() const { return ElapsedSeconds; }
@@ -46,8 +45,9 @@ namespace TLW
 
 	bool FRunState::RegisterMatchLoss()
 	{
-		LampsRemaining = FMath::Max(0, LampsRemaining - 1);
-		return IsRunOver();
+		// 输一场就是本轮结束：没有容错灯，重打只能读档
+		bRunLost = true;
+		return true;
 	}
 
 	void FRunState::AddTurns(int32 Turns) { TotalTurns += Turns; }
@@ -123,6 +123,11 @@ namespace TLW
 	ERewardKind FRunState::GetPendingRewardKind(int32 ItemIndex) const
 	{
 		return PendingRewards.IsValidIndex(ItemIndex) ? PendingRewards[ItemIndex] : ERewardKind::AddCard;
+	}
+
+	void FRunState::ClosePendingRewards()
+	{
+		PendingRewardsUsed.Init(true, PendingRewards.Num());
 	}
 
 	bool FRunState::IsPendingRewardUsed(int32 ItemIndex) const
@@ -303,7 +308,6 @@ namespace TLW
 		FRunSaveData Data;
 		Data.Seed = Seed;
 		Data.MatchIndex = MatchIndex;
-		Data.LampsRemaining = LampsRemaining;
 		Data.TotalTurns = TotalTurns;
 		Data.ElapsedSeconds = ElapsedSeconds;
 		Data.bCleared = bCleared;
@@ -328,7 +332,6 @@ namespace TLW
 
 		Seed = Data.Seed;
 		MatchIndex = Data.MatchIndex;
-		LampsRemaining = Data.LampsRemaining;
 		TotalTurns = Data.TotalTurns;
 		ElapsedSeconds = Data.ElapsedSeconds;
 		bCleared = Data.bCleared;
@@ -369,7 +372,6 @@ namespace TLW
 	{
 		Seed = 0;
 		MatchIndex = 0;
-		LampsRemaining = 0;
 		TotalTurns = 0;
 		ElapsedSeconds = 0.0;
 		bCleared = false;

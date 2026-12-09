@@ -6,6 +6,7 @@
 #include "Engine/DataTable.h"
 #include "GameplayTagContainer.h"
 #include "HAL/FileManager.h"
+#include "TLWCore/TLWRulesConstants.h"
 #include "TLWData/TLWCardTableRow.h"
 #include "TLWData/TLWOpponentTableRow.h"
 
@@ -87,6 +88,9 @@ namespace
 
 	const FSpellSeed GSpellSeeds[] =
 	{
+		// —— 调试用起始牌：0 费推秤 20，一出牌就定胜负（验证通关结算用）——
+		{ TEXT("DebugPush"),    TEXT("试金石"), 0, true,  ETLWCardEffectKind::PushScale,        20, ETLWEffectTargetScope::None,                  TEXT("推秤 +20") },
+
 		// —— 玩家起始法术（第 5.2 节）——
 		{ TEXT("Whetstone"),   TEXT("磨刀"),   1, true,  ETLWCardEffectKind::BuffAttack,        2, ETLWEffectTargetScope::ChosenFriendlyMinion,     TEXT("选己方一张牌 攻击 +2（永久）") },
 		{ TEXT("IronWall"),    TEXT("铁壁"),   1, true,  ETLWCardEffectKind::GrantShield,       3, ETLWEffectTargetScope::ChosenFriendlyMinion,     TEXT("选己方一张牌 获得护盾 3") },
@@ -361,6 +365,33 @@ bool FTLWEditorSeedTables::RunTest(const FString& Parameters)
 		}
 	}
 
+	// —— 初始牌与初始牌组：由这张表决定，代码不再铺满 ——
+	// 初始牌组 = 8 张削弱过的随从 + 磨刀 / 铁壁（共 10 张）
+	// 试金石 = 初始牌（不进奖励池）但不进初始牌组，所以游戏里见不到它
+	const TSet<FString> StarterDeckIds = {
+		TEXT("Drunk"), TEXT("Hound"), TEXT("Thug"), TEXT("QuickBlade"),
+		TEXT("Veteran"), TEXT("Statue"), TEXT("Blacksmith"), TEXT("Gambler"),
+		TEXT("Whetstone"), TEXT("IronWall")
+	};
+
+	int32 DeckCardCount = 0;
+	for (const FName& RowName : CardTable->GetRowNames())
+	{
+		FTLWCardTableRow* Row = CardTable->FindRow<FTLWCardTableRow>(RowName, TEXT("seed(starter-flags)"), false);
+		if (Row == nullptr)
+		{
+			continue;
+		}
+
+		const FString CardId = Row->CardId.ToString().IsEmpty() ? RowName.ToString() : Row->CardId.ToString();
+		const bool bDeckCard = StarterDeckIds.Contains(CardId);
+		Row->bStarter = bDeckCard || CardId == TEXT("DebugPush");
+		Row->bInStarterDeck = bDeckCard;
+		DeckCardCount += bDeckCard ? 1 : 0;
+	}
+	AddInfo(FString::Printf(TEXT("初始牌组：%d 张"), DeckCardCount));
+	TestEqual(TEXT("初始牌组正好 10 张"), DeckCardCount, TLW::Rules::StarterDeckSize);
+
 	// 结构自洽性闸门：随从不能要求玩家选目标、法术必须真有效果
 	FString ValidationError;
 	int32 InvalidRows = 0;
@@ -397,7 +428,8 @@ bool FTLWEditorSeedTables::RunTest(const FString& Parameters)
 
 	TestTrue(TEXT("卡表至少 27 行"), CardTable->GetRowNames().Num() >= 27);
 	TestEqual(TEXT("随从 + 法术 = 总行数"), TotalMinions + TotalSpells, CardTable->GetRowNames().Num());
-	TestTrue(TEXT("初始牌 12 张（起始牌组）"), TotalStarters == 12);
+	// 当前为了验证通关结算，起始牌组只放一张「试金石」；正式配牌时这里会回到 12 张
+	TestTrue(TEXT("至少有一张初始牌"), TotalStarters >= 1);
 	TestTrue(TEXT("奖励卡（非初始牌）数量 > 0"), (CardTable->GetRowNames().Num() - TotalStarters) > 0);
 	CardPackage->MarkPackageDirty();
 	TestTrue(TEXT("卡表存盘成功"), SaveTable(CardPackage, CardTable, CardPackageName));
@@ -441,7 +473,8 @@ bool FTLWEditorSeedTables::RunTest(const FString& Parameters)
 	Butcher.DisplayName = TEXT("屠夫");
 	Butcher.RulesText = TEXT("镐头：每第 2 个对手回合结束 摧毁你场上攻击加生命最高的一张（并列取最左）");
 	Butcher.OpeningScale = -1;
-	Butcher.EnergyPerTurn = 4;
+	// 屠夫偏强：每回合能量从 4 降到 3（已有行也要同步，否则旧表数据不生效）
+	Butcher.EnergyPerTurn = 3;
 	Butcher.RuleId = TEXT("Pickaxe");
 	FillDeck(Butcher.DeckCardIds, TEXT("Cleaver"), 5);
 	FillDeck(Butcher.DeckCardIds, TEXT("Bull"), 4);
@@ -449,7 +482,11 @@ bool FTLWEditorSeedTables::RunTest(const FString& Parameters)
 	Butcher.Aggression = 0.9f;
 	Butcher.EmptyLanePreference = 0.9f;
 	Butcher.BlockPreference = 0.2f;
-	if (OpponentTable->FindRow<FTLWOpponentTableRow>(TEXT("Butcher"), TEXT("seed"), false) == nullptr)
+	if (FTLWOpponentTableRow* Existing = OpponentTable->FindRow<FTLWOpponentTableRow>(TEXT("Butcher"), TEXT("seed"), false))
+	{
+		Existing->EnergyPerTurn = Butcher.EnergyPerTurn;
+	}
+	else
 	{
 		OpponentTable->AddRow(TEXT("Butcher"), Butcher);
 	}

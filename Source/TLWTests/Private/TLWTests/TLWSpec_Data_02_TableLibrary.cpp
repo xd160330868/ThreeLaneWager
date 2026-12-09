@@ -89,7 +89,8 @@ bool FTLWSpec_Data_TableLibrary::RunTest(const FString& Parameters)
 
 	TArray<FName> Starter;
 	Library.GetStarterDeck(Starter);
-	TestEqual(TEXT("起始牌组张数 = Rules::StarterDeckSize"), Starter.Num(), Rules::StarterDeckSize);
+	// 起始牌组不再循环铺满，而是「每个进了初始牌组的初始牌各一张」→ 这张表里只有 Grunt
+	TestEqual(TEXT("起始牌组 = 合格初始牌的个数"), Starter.Num(), 1);
 	TestTrue(TEXT("起始牌组只收 bStarter 行（Grunt）"), Starter.Num() > 0 && !Starter.ContainsByPredicate([](const FName& Id)
 	{
 		return Id != FName(TEXT("Grunt"));
