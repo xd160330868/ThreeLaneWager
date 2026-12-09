@@ -15,6 +15,7 @@
 #include "TLWGame/TLWPileScreenWidget.h"
 #include "TLWGame/TLWHandWidget.h"
 #include "TLWGame/TLWUiTargeting.h"
+#include "GameFramework/GameUserSettings.h"
 #include "HAL/IConsoleManager.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "TLW_SLCodec.h"
@@ -47,6 +48,21 @@ ATLWGameModeBase::ATLWGameModeBase()
 void ATLWGameModeBase::BeginPlay()
 {
 	Super::BeginPlay();
+
+#if !WITH_EDITOR
+	// 打包后的默认窗口化：1600x900、可拖动。编辑器/PIE 下不动，免得干扰调试布局。
+	if (UGameUserSettings* Settings = UGameUserSettings::GetGameUserSettings())
+	{
+		if (Settings->GetFullscreenMode() != EWindowMode::Windowed
+			|| Settings->GetScreenResolution() != FIntPoint(1600, 900))
+		{
+			Settings->SetScreenResolution(FIntPoint(1600, 900));
+			Settings->SetFullscreenMode(EWindowMode::Windowed);
+			Settings->ApplyResolutionSettings(false);
+			Settings->SaveSettings();
+		}
+	}
+#endif
 
 	// 进游戏先停在主界面：不自动开局，等玩家点「开始新游戏 / 继续游戏」
 	if (EnsureLibraryLoaded())
