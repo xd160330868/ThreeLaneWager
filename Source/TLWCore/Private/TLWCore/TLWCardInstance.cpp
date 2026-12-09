@@ -60,7 +60,9 @@ bool FCardInstance::IsPlayable() const { return Stats.IsValid(); }
 		}
 
 		// 冲锋牌进场当回合就能攻击，其余要等下一个自己的回合（第 4 节：冲锋）
-		bSummoningSick = !Definition.bCharge;
+		// 冲锋 = 配置了「GrantCharge + 立即」效果；这里先按有无该效果判定，
+		// 出牌流程随后会真正结算这条效果（含目标范围）
+		bSummoningSick = !Definition.HasEffect(EEffectKind::GrantCharge);
 		bHasAttackedThisTurn = false;
 		AttacksUsedThisTurn = 0;
 		AttacksPerTurn = FMath::Max(1, Definition.AttacksPerTurn);

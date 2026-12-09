@@ -36,7 +36,7 @@ bool FTLWSpec_20_ComplexCardEffects::RunTest(const FString& Parameters)
 		PushBack.Magnitude = -2;
 		PushBack.TargetKind = ETargetKind::None;
 		PushBack.Trigger = ETriggerKind::None;
-		Conductor.ExtraEffects.Add(PushBack);
+		Conductor.Effects.Add(PushBack);
 
 		TestEqual(TEXT("开局秤为 0"), State.GetScale().GetValue(), 0);
 		TestTrue(TEXT("入场效果解析成功"),
@@ -59,7 +59,7 @@ bool FTLWSpec_20_ComplexCardEffects::RunTest(const FString& Parameters)
 			GrantCharge.Kind = EEffectKind::GrantCharge;
 			GrantCharge.TargetKind = ETargetKind::AllFriendlyMinions;
 			GrantCharge.Trigger = ETriggerKind::OwnerTurnEnd;
-			Source->Definition.ExtraEffects.Add(GrantCharge);
+			Source->Definition.Effects.Add(GrantCharge);
 		}
 
 		// 中路放一张「召唤失调」的随从：回合结束后应获得冲锋

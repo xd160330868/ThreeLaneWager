@@ -36,7 +36,13 @@ bool FTLWSpec_Ui01_Targeting::RunTest(const FString& Parameters)
 	Test::PlaceCard(State, EFaction::Opponent, ELane::Middle, Test::MakeCard(TEXT("敌兵"), 1, 1, 4));
 	FCardDefinition DamageDefinition = Test::MakeCard(TEXT("陷阱"), 1, 1, 0);
 	DamageDefinition.Type = ECardType::Spell;
-	DamageDefinition.TargetKind = ETargetKind::EnemyMinion;
+	{
+		FCardEffect Damage;
+		Damage.Kind = EEffectKind::DamageEnemyMinion;
+		Damage.Magnitude = 3;
+		Damage.TargetKind = ETargetKind::EnemyMinion;
+		DamageDefinition.Effects.Add(Damage);
+	}
 	FCardInstance DamageSpell;
 	DamageSpell.ResetForPlay(DamageDefinition, EFaction::Player, 2);
 	TestEqual(TEXT("指向敌方法术挑敌方有牌的中路"), TLW::UI::PickLaneForCard(State, EFaction::Player, DamageSpell), 1);

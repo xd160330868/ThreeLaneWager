@@ -15,7 +15,14 @@ namespace TLW
 			Definition.Attack = Attack;
 			Definition.Health = Health;
 			Definition.Type = ECardType::Minion;
-			Definition.bCharge = bCharge;
+			if (bCharge)
+	{
+		FCardEffect Charge;
+		Charge.Kind = EEffectKind::GrantCharge;
+		Charge.TargetKind = ETargetKind::SelfLane;
+		Charge.Trigger = ETriggerKind::None;
+		Definition.Effects.Add(Charge);
+	}
 			Definition.Shield = Shield;
 			return Definition;
 		}

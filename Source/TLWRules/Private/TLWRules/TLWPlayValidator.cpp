@@ -40,7 +40,8 @@ namespace TLW
 		}
 
 		// 法术：按目标类型找合法目标
-		switch (Definition.TargetKind)
+		// 按「需要玩家选目标的那条效果」找合法目标
+		switch (Definition.GetRequiredTargetKind())
 		{
 		case ETargetKind::FriendlyMinion:
 		{

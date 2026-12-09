@@ -43,23 +43,29 @@ bool FTLWSpec_Data_Assets::RunTest(const FString& Parameters)
 	const FCardDefinition* Gambler = Library.FindCard(TEXT("Gambler"));
 	if (TestNotNull(TEXT("赌棍查得到"), Gambler))
 	{
-		TestTrue(TEXT("赌棍带回合开始触发"), Gambler->Trigger == ETriggerKind::OwnerTurnStart);
-		TestEqual(TEXT("赌棍每回合 +1 攻"), Gambler->TriggerMagnitude, 1);
+		if (TestTrue(TEXT("赌棍带一条效果"), Gambler->Effects.Num() > 0))
+		{
+			TestTrue(TEXT("赌棍的触发是回合开始"), Gambler->Effects[0].Trigger == ETriggerKind::OwnerTurnStart);
+			TestEqual(TEXT("赌棍每回合 +1 攻"), Gambler->Effects[0].Magnitude, 1);
+		}
 	}
 
 	const FCardDefinition* Trap = Library.FindCard(TEXT("Trap"));
 	if (TestNotNull(TEXT("陷阱查得到"), Trap))
 	{
 		TestTrue(TEXT("陷阱是法术"), Trap->Type == ECardType::Spell);
-		TestTrue(TEXT("陷阱效果解析"), Trap->Effect == EEffectKind::DamageEnemyMinion);
-		TestTrue(TEXT("陷阱目标解析"), Trap->TargetKind == ETargetKind::EnemyMinion);
-		TestEqual(TEXT("陷阱 3 点伤害"), Trap->EffectMagnitude, 3);
+		TestTrue(TEXT("陷阱效果解析"), Trap->HasEffect(EEffectKind::DamageEnemyMinion));
+		TestTrue(TEXT("陷阱目标解析"), Trap->GetRequiredTargetKind() == ETargetKind::EnemyMinion);
+		if (TestTrue(TEXT("陷阱带效果"), Trap->Effects.Num() > 0))
+		{
+			TestEqual(TEXT("陷阱 3 点伤害"), Trap->Effects[0].Magnitude, 3);
+		}
 	}
 
 	const FCardDefinition* Hound = Library.FindCard(TEXT("Hound"));
 	if (TestNotNull(TEXT("猎犬查得到"), Hound))
 	{
-		TestTrue(TEXT("猎犬冲锋"), Hound->bCharge);
+		TestTrue(TEXT("猎犬冲锋"), Hound->HasEffect(EEffectKind::GrantCharge));
 	}
 
 	FOpponentProfile Butcher;

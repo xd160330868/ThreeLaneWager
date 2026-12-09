@@ -63,10 +63,14 @@ bool FTLWSpec_19_EffectPrimitives::RunTest(const FString& Parameters)
 		State.SetPhase(EMatchPhase::MainPhase);
 		Test::PlaceCard(State, EFaction::Player, ELane::Left, Test::MakeCard(TEXT("HealTarget"), 1, 1, 3));
 
+		FCardEffect HealthBuffEffect;
+		HealthBuffEffect.Kind = EEffectKind::BuffHealth;
+		HealthBuffEffect.Magnitude = 2;
+		HealthBuffEffect.TargetKind = ETargetKind::SelfLane;
+
 		FCardDefinition HealthBuff;
 		HealthBuff.Id = TEXT("HealthBuffCard");
-		HealthBuff.Effect = EEffectKind::BuffHealth;
-		HealthBuff.EffectMagnitude = 2;
+		HealthBuff.Effects.Add(HealthBuffEffect);
 
 		TestTrue(TEXT("加血效果解析成功"),
 			FEffectResolver::ResolveCardEffect(State, EFaction::Player, HealthBuff, ELane::Left));
@@ -91,10 +95,14 @@ bool FTLWSpec_19_EffectPrimitives::RunTest(const FString& Parameters)
 			Target->ApplyDamage(3);
 			TestEqual(TEXT("受伤后生命 1"), Target->GetHealth(), 1);
 
+			FCardEffect HealEffect;
+			HealEffect.Kind = EEffectKind::Heal;
+			HealEffect.Magnitude = 10;
+			HealEffect.TargetKind = ETargetKind::SelfLane;
+
 			FCardDefinition HealCard;
 			HealCard.Id = TEXT("HealCard");
-			HealCard.Effect = EEffectKind::Heal;
-			HealCard.EffectMagnitude = 10;
+			HealCard.Effects.Add(HealEffect);
 
 			TestTrue(TEXT("治疗效果解析成功"),
 				FEffectResolver::ResolveCardEffect(State, EFaction::Player, HealCard, ELane::Middle));

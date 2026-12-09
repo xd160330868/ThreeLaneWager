@@ -8,61 +8,16 @@ namespace TLW
 {
 	bool FEffectResolver::ResolveCardEffect(FCombatState& State, EFaction CasterSide, const FCardDefinition& Definition, ELane TargetLane)
 	{
-		// 先跑附加效果里「出牌即生效」的那些（例如入场推秤）
-		bool bAnyExtraApplied = false;
-		for (const FCardEffect& Extra : Definition.ExtraEffects)
+		// 出牌时结算所有「立即生效」的效果（法术的出牌效果、随从的入场效果）
+		bool bAnyApplied = false;
+		for (const FCardEffect& Effect : Definition.Effects)
 		{
-			if (Extra.Trigger == ETriggerKind::None)
+			if (Effect.Trigger == ETriggerKind::None)
 			{
-				bAnyExtraApplied |= ResolveEffect(State, CasterSide, Extra, TargetLane);
+				bAnyApplied |= ResolveEffect(State, CasterSide, Effect, TargetLane);
 			}
 		}
-
-		switch (Definition.Effect)
-		{
-		case EEffectKind::BuffAttack:
-			ApplyPermanentAttackBuff(State, CasterSide, TargetLane, Definition.EffectMagnitude);
-			return true;
-
-		case EEffectKind::GrantShield:
-			ApplyShield(State, CasterSide, TargetLane, Definition.EffectMagnitude);
-			return true;
-
-		case EEffectKind::DamageEnemyMinion:
-		{
-			const EFaction EnemySide = OppositeFaction(CasterSide);
-			FCardInstance* Target = State.GetBoard().GetCard(EnemySide, TargetLane);
-			if (Target == nullptr || !Target->IsAlive())
-			{
-				return false;
-			}
-
-			const FDamageResult Damage = FDamageResolver::ApplyToCard(*Target, Definition.EffectMagnitude);
-			if (Damage.bLethal)
-			{
-				// 被法术打死的随从同样进弃牌堆
-				State.GetFaction(EnemySide).Deck.Discard(*Target);
-				State.GetBoard().Remove(EnemySide, TargetLane);
-			}
-			return true;
-		}
-
-		case EEffectKind::BuffHealth:
-			ApplyHealthBuff(State, CasterSide, TargetLane, Definition.EffectMagnitude);
-			return true;
-
-		case EEffectKind::Heal:
-			ApplyHeal(State, CasterSide, TargetLane, Definition.EffectMagnitude);
-			return true;
-
-		case EEffectKind::DrawCards:
-			return DrawCards(State, CasterSide, Definition.EffectMagnitude);
-
-		case EEffectKind::None:
-		default:
-			// 这张卡可能只有附加效果（例如「入场推秤」），那也算解析成功
-			return bAnyExtraApplied;
-		}
+		return bAnyApplied;
 	}
 
 	bool FEffectResolver::ResolveEffect(FCombatState& State, EFaction CasterSide, const FCardEffect& Effect, ELane SourceLane)
@@ -218,41 +173,6 @@ namespace TLW
 		}
 
 		return bAnyApplied;
-	}
-
-	void FEffectResolver::ApplyPermanentAttackBuff(FCombatState& State, EFaction Side, ELane TargetLane, int32 Amount)
-	{
-		if (FCardInstance* Target = State.GetBoard().GetCard(Side, TargetLane))
-		{
-			Target->AddAttack(Amount);
-		}
-	}
-
-	void FEffectResolver::ApplyHealthBuff(FCombatState& State, EFaction Side, ELane TargetLane, int32 Amount)
-	{
-		// 永久加血：当前生命与上限一起长（钳制在 ICardStats 实现里）
-		if (FCardInstance* Target = State.GetBoard().GetCard(Side, TargetLane))
-		{
-			Target->AddHealth(Amount);
-		}
-	}
-
-	void FEffectResolver::ApplyHeal(FCombatState& State, EFaction Side, ELane TargetLane, int32 Amount)
-	{
-		// 治疗：恢复到不超过生命上限
-		if (FCardInstance* Target = State.GetBoard().GetCard(Side, TargetLane))
-		{
-			Target->Heal(Amount);
-		}
-	}
-
-	void FEffectResolver::ApplyShield(FCombatState& State, EFaction Side, ELane TargetLane, int32 Amount)
-	{
-		// 护盾可叠加（第 5.1 节）
-		if (FCardInstance* Target = State.GetBoard().GetCard(Side, TargetLane))
-		{
-			Target->AddShield(Amount);
-		}
 	}
 
 	bool FEffectResolver::DrawCards(FCombatState& State, EFaction Side, int32 Count)

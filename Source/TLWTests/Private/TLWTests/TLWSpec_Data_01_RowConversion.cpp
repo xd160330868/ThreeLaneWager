@@ -38,17 +38,21 @@ bool FTLWSpec_Data_RowConversion::RunTest(const FString& Parameters)
 	TestEqual(TEXT("攻击来自 Minion 结构体"), Card.Attack, 1);
 	TestEqual(TEXT("生命来自 Minion 结构体"), Card.Health, 6);
 	TestEqual(TEXT("护盾来自 Minion 结构体"), Card.Shield, 2);
-	TestFalse(TEXT("没有冲锋标签就没有冲锋"), Card.bCharge);
-	TestTrue(TEXT("无法术效果"), Card.Effect == EEffectKind::None);
+	TestFalse(TEXT("没有配置冲锋效果就没有冲锋"), Card.HasEffect(EEffectKind::GrantCharge));
+	TestEqual(TEXT("没有效果时 Effects 为空"), Card.Effects.Num(), 0);
 
-	MinionRow.Keywords.AddTag(ChargeTag);
-	TestTrue(TEXT("加冲锋标签后即冲锋"), MinionRow.ToCardDefinition().bCharge);
-	TestTrue(TEXT("冲锋来自关键字标签"), MinionRow.ToCardDefinition().bCharge);
+	// 冲锋现在是一条效果：GrantCharge + SelfLane + 立即
+	{
+		FTLWCardEffect Charge;
+		Charge.Kind = ETLWCardEffectKind::GrantCharge;
+		Charge.TargetScope = ETLWEffectTargetScope::SelfLane;
+		Charge.Trigger = ETLWCardTrigger::None;
+		MinionRow.Effects.Add(Charge);
+	}
 
-	// 随从卡即使填了攻血盾之外的字段，也不该带出法术效果
-	MinionRow.Effect.Kind = ETLWCardEffectKind::DrawCards;
-	MinionRow.Effect.Magnitude = 2;
-	TestTrue(TEXT("随从的 Kind 不落成出牌效果以外的东西"), MinionRow.ToCardDefinition().Effect == EEffectKind::DrawCards);
+	const FCardDefinition ChargingCard = MinionRow.ToCardDefinition();
+	TestTrue(TEXT("配了 GrantCharge 效果即视为冲锋"), ChargingCard.HasEffect(EEffectKind::GrantCharge));
+	TestEqual(TEXT("效果数组被带进定义"), ChargingCard.Effects.Num(), 1);
 
 	// —— 赌棍：随从的场上被动只用 Trigger + Magnitude ——
 	FTLWCardTableRow Gambler;
@@ -57,12 +61,21 @@ bool FTLWSpec_Data_RowConversion::RunTest(const FString& Parameters)
 	Gambler.Cost = 2;
 	Gambler.Minion.Attack = 1;
 	Gambler.Minion.Health = 3;
-	Gambler.Effect.Trigger = ETLWCardTrigger::OwnerTurnStart;
-	Gambler.Effect.Magnitude = 1;
+	{
+		FTLWCardEffect Passive;
+		Passive.Kind = ETLWCardEffectKind::BuffAttack;
+		Passive.Magnitude = 1;
+		Passive.TargetScope = ETLWEffectTargetScope::SelfLane;
+		Passive.Trigger = ETLWCardTrigger::OwnerTurnStart;
+		Gambler.Effects.Add(Passive);
+	}
 	const FCardDefinition GamblerCard = Gambler.ToCardDefinition();
-	TestTrue(TEXT("随从被动解析为回合开始触发"), GamblerCard.Trigger == ETriggerKind::OwnerTurnStart);
-	TestEqual(TEXT("被动数值来自 Magnitude"), GamblerCard.TriggerMagnitude, 1);
-	TestTrue(TEXT("被动不是出牌效果"), GamblerCard.Effect == EEffectKind::None);
+	if (TestEqual(TEXT("随从被动解析为一条效果"), GamblerCard.Effects.Num(), 1))
+	{
+		TestTrue(TEXT("触发时机是回合开始"), GamblerCard.Effects[0].Trigger == ETriggerKind::OwnerTurnStart);
+		TestTrue(TEXT("效果是加攻击"), GamblerCard.Effects[0].Kind == EEffectKind::BuffAttack);
+		TestEqual(TEXT("被动数值来自 Magnitude"), GamblerCard.Effects[0].Magnitude, 1);
+	}
 
 	// —— 法术行：只有效果字段进规则层 ——
 	FTLWCardTableRow SpellRow;
@@ -71,18 +84,25 @@ bool FTLWSpec_Data_RowConversion::RunTest(const FString& Parameters)
 	SpellRow.Cost = 2;
 	SpellRow.Minion.Attack = 9;   // 故意填脏：法术不该采信随从数值
 	SpellRow.Minion.Health = 9;
-	SpellRow.Effect.Kind = ETLWCardEffectKind::DamageEnemyMinion;
-	SpellRow.Effect.Magnitude = 3;
-	SpellRow.Effect.TargetScope = ETLWEffectTargetScope::ChosenEnemyMinion;
+	{
+		FTLWCardEffect Damage;
+		Damage.Kind = ETLWCardEffectKind::DamageEnemyMinion;
+		Damage.Magnitude = 3;
+		Damage.TargetScope = ETLWEffectTargetScope::ChosenEnemyMinion;
+		SpellRow.Effects.Add(Damage);
+	}
 
 	const FCardDefinition SpellCard = SpellRow.ToCardDefinition();
 	TestTrue(TEXT("法术类型"), SpellCard.Type == ECardType::Spell);
-	TestTrue(TEXT("效果种类映射"), SpellCard.Effect == EEffectKind::DamageEnemyMinion);
-	TestTrue(TEXT("目标类型映射"), SpellCard.TargetKind == ETargetKind::EnemyMinion);
-	TestEqual(TEXT("效果数值"), SpellCard.EffectMagnitude, 3);
+	if (TestEqual(TEXT("法术带来一条效果"), SpellCard.Effects.Num(), 1))
+	{
+		TestTrue(TEXT("效果种类映射"), SpellCard.Effects[0].Kind == EEffectKind::DamageEnemyMinion);
+		TestEqual(TEXT("效果数值"), SpellCard.Effects[0].Magnitude, 3);
+		TestTrue(TEXT("目标类型映射"), SpellCard.Effects[0].TargetKind == ETargetKind::EnemyMinion);
+	}
+	TestTrue(TEXT("需要玩家选的目标来自效果"), SpellCard.GetRequiredTargetKind() == ETargetKind::EnemyMinion);
 	TestEqual(TEXT("法术不采信 Minion 攻击"), SpellCard.Attack, 0);
 	TestEqual(TEXT("法术不采信 Minion 生命"), SpellCard.Health, 0);
-	TestTrue(TEXT("法术没有回合开始触发"), SpellCard.Trigger == ETriggerKind::None);
 
 	// —— 结构自洽性：随从不能要求玩家选目标，法术必须有实际效果 ——
 	FString ValidationError;
@@ -93,19 +113,25 @@ bool FTLWSpec_Data_RowConversion::RunTest(const FString& Parameters)
 	BadMinion.Cost = 1;
 	BadMinion.Minion.Attack = 1;
 	BadMinion.Minion.Health = 1;
-	BadMinion.Effect.Kind = ETLWCardEffectKind::GrantShield;
-	BadMinion.Effect.Magnitude = 2;
-	BadMinion.Effect.TargetScope = ETLWEffectTargetScope::ChosenFriendlyMinion;
+	{
+		FTLWCardEffect Bad;
+		Bad.Kind = ETLWCardEffectKind::GrantShield;
+		Bad.Magnitude = 2;
+		Bad.TargetScope = ETLWEffectTargetScope::ChosenFriendlyMinion;
+		BadMinion.Effects.Add(Bad);
+	}
 	TestFalse(TEXT("随从卡要求玩家选目标 → 校验不通过"), BadMinion.Validate(ValidationError));
 	TestTrue(TEXT("错误信息点名随从"), ValidationError.Contains(TEXT("随从")));
 
-	BadMinion.Effect.TargetScope = ETLWEffectTargetScope::RandomFriendlyMinion;
+	BadMinion.Effects[0].TargetScope = ETLWEffectTargetScope::RandomFriendlyMinion;
 	TestTrue(TEXT("随从卡用自动随机范围 → 合法"), BadMinion.Validate(ValidationError));
-	TestTrue(TEXT("随机目标映射到规则层"), BadMinion.ToCardDefinition().TargetKind == ETargetKind::RandomFriendlyMinion);
+	TestTrue(TEXT("随机目标映射到规则层"),
+		BadMinion.ToCardDefinition().Effects[0].TargetKind == ETargetKind::RandomFriendlyMinion);
 
-	BadMinion.Effect.TargetScope = ETLWEffectTargetScope::OpposingMinion;
+	BadMinion.Effects[0].TargetScope = ETLWEffectTargetScope::OpposingMinion;
 	TestTrue(TEXT("对位目标合法"), BadMinion.Validate(ValidationError));
-	TestTrue(TEXT("对位映射到规则层"), BadMinion.ToCardDefinition().TargetKind == ETargetKind::OpposingMinion);
+	TestTrue(TEXT("对位映射到规则层"),
+		BadMinion.ToCardDefinition().Effects[0].TargetKind == ETargetKind::OpposingMinion);
 
 	FTLWCardTableRow EmptySpell;
 	EmptySpell.CardId = TEXT("EmptySpell");
@@ -118,9 +144,13 @@ bool FTLWSpec_Data_RowConversion::RunTest(const FString& Parameters)
 	GoodSpell.CardId = TEXT("GoodSpell");
 	GoodSpell.Category = ETLWCardCategory::Spell;
 	GoodSpell.Cost = 1;
-	GoodSpell.Effect.Kind = ETLWCardEffectKind::DamageEnemyMinion;
-	GoodSpell.Effect.Magnitude = 3;
-	GoodSpell.Effect.TargetScope = ETLWEffectTargetScope::ChosenEnemyMinion;
+	{
+		FTLWCardEffect Good;
+		Good.Kind = ETLWCardEffectKind::DamageEnemyMinion;
+		Good.Magnitude = 3;
+		Good.TargetScope = ETLWEffectTargetScope::ChosenEnemyMinion;
+		GoodSpell.Effects.Add(Good);
+	}
 	TestTrue(TEXT("法术卡玩家选目标 → 合法"), GoodSpell.Validate(ValidationError));
 
 	FTLWCardTableRow NoHealthMinion;

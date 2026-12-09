@@ -9,7 +9,7 @@
 
 /**
  * 卡牌数据表行（DT_Cards）。
- * - 随从卡：战斗属性（Minion）+ 关键字（Keywords）+ 可选的效果（Effect，出场自动结算或回合被动）
+ * - 随从卡：战斗属性（Minion）+ 可选的效果（Effects，出场自动结算或回合被动）
  * - 法术卡：只有 Effect（出牌时由玩家选目标，或本身无目标）
  * 两者的区别不在有没有效果，而在**目标由谁定**：随从卡不能要求玩家选目标。
  */
@@ -38,17 +38,13 @@ struct TLWDATA_API FTLWCardTableRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Minion")
 	FTLWMinionStats Minion;
 
-	/** 仅随从卡：关键字（Card.Keyword.Charge = 冲锋），可叠加多个 */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Minion")
-	FGameplayTagContainer Keywords;
-
 	/** 两类卡都可能有（法术=出牌效果；随从=出场效果或回合被动） */
+	/**
+	 * 这张卡的全部效果（可多条）：每条自带 种类 / 数值 / 目标范围 / 触发时机。
+	 * 冲锋用「GrantCharge + SelfLane + 立即」表示，不再需要单独的 Keywords 列。
+	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Effect")
-	FTLWCardEffect Effect;
-
-	/** 附加效果：可以配多条，各自带触发时机（只允许自动目标）；主效果仍负责需要玩家选目标的那条 */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Effect")
-	TArray<FTLWCardEffect> ExtraEffects;
+	TArray<FTLWCardEffect> Effects;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Card")
 	FString RulesText;

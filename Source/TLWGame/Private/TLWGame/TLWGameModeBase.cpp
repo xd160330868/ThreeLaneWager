@@ -754,7 +754,7 @@ void ATLWGameModeBase::RefreshUI()
 		View.Health = Card.GetHealth();
 		View.Shield = Card.GetShield();
 		View.Description = Card.Definition.RulesText;
-		View.bNeedsTarget = Card.Definition.Type == TLW::ECardType::Minion || Card.Definition.TargetKind != TLW::ETargetKind::None;
+		View.bNeedsTarget = Card.Definition.Type == TLW::ECardType::Minion || Card.Definition.GetRequiredTargetKind() != TLW::ETargetKind::None;
 		HandViews.Add(View);
 	}
 
@@ -1153,12 +1153,12 @@ void ATLWGameModeBase::HandleHandDragUpdated(int32 HandIndex, FVector2D ScreenPo
 	}
 
 	const bool bNeedsTarget = Instance->Definition.Type == TLW::ECardType::Minion
-		|| Instance->Definition.TargetKind != TLW::ETargetKind::None;
+		|| Instance->Definition.GetRequiredTargetKind() != TLW::ETargetKind::None;
 
 	// 该牌要求落在哪一侧：随从与「指向己方」都要己方卡位，「指向敌方」要敌方卡位
 	TLW::EFaction RequiredSide = TLW::EFaction::Player;
 	if (Instance->Definition.Type != TLW::ECardType::Minion
-		&& Instance->Definition.TargetKind == TLW::ETargetKind::EnemyMinion)
+		&& Instance->Definition.GetRequiredTargetKind() == TLW::ETargetKind::EnemyMinion)
 	{
 		RequiredSide = TLW::EFaction::Opponent;
 	}
@@ -1215,7 +1215,7 @@ void ATLWGameModeBase::HandleHandDragUpdated(int32 HandIndex, FVector2D ScreenPo
 		UE_LOG(LogTemp, Display, TEXT("TLW UI：拖拽未通过 牌=%s 类型=%d 目标类型=%d 需侧=%d 命中=%s 侧=%d 路=%d 拒绝码=%d"),
 			*Instance->Definition.DisplayName.ToString(),
 			static_cast<int32>(Instance->Definition.Type),
-			static_cast<int32>(Instance->Definition.TargetKind),
+			static_cast<int32>(Instance->Definition.GetRequiredTargetKind()),
 			static_cast<int32>(RequiredSide),
 			HitCard ? TEXT("是") : TEXT("否"),
 			static_cast<int32>(HitSide), static_cast<int32>(HitLane),

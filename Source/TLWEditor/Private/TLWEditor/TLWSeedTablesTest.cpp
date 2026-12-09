@@ -19,7 +19,6 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FTLWEditorSeedTables, "ThreeLaneWager.Editor.01
 
 namespace
 {
-	const TCHAR* ChargeTagName = TEXT("Card.Keyword.Charge");
 
 	struct FMinionSeed
 	{
@@ -170,12 +169,6 @@ bool FTLWEditorSeedTables::RunTest(const FString& Parameters)
 	const TCHAR* CardPackageName = TEXT("/Game/Data/DT_Cards");
 	const TCHAR* OpponentPackageName = TEXT("/Game/Data/DT_Opponents");
 	
-	const FGameplayTag ChargeTag = FGameplayTag::RequestGameplayTag(ChargeTagName, false);
-	if (!TestTrue(TEXT("Card.Keyword.Charge 已在 DefaultGameplayTags.ini 注册"), ChargeTag.IsValid()))
-	{
-		return false;
-	}
-
 	// —— 卡表（追加模式：已有的行一律不动，缺的补上）——
 	UDataTable* CardTable = LoadObject<UDataTable>(nullptr, TEXT("/Game/Data/DT_Cards.DT_Cards"));
 	if (CardTable == nullptr)
@@ -207,16 +200,30 @@ bool FTLWEditorSeedTables::RunTest(const FString& Parameters)
 		Row.Minion.Shield = Seed.Shield;
 		Row.RulesText = Seed.RulesText;
 
+		// 冲锋 = 「GrantCharge + 自己那路 + 立即」；回合被动 = 「BuffAttack + 自己那路 + 触发」
 		if (Seed.bCharge)
 		{
-			Row.Keywords.AddTag(ChargeTag);
+			FTLWCardEffect Charge;
+			Charge.Kind = ETLWCardEffectKind::GrantCharge;
+			Charge.TargetScope = ETLWEffectTargetScope::SelfLane;
+			Charge.Trigger = ETLWCardTrigger::None;
+			Row.Effects.Add(Charge);
 		}
 
-		Row.Effect.Trigger = Seed.PassiveTrigger;
-		Row.Effect.Magnitude = Seed.PassiveMagnitude;
-
-		if (CardTable->FindRow<FTLWCardTableRow>(FName(Seed.Id), TEXT("seed"), false) != nullptr)
+		if (Seed.PassiveTrigger != ETLWCardTrigger::None && Seed.PassiveMagnitude != 0)
 		{
+			FTLWCardEffect Passive;
+			Passive.Kind = ETLWCardEffectKind::BuffAttack;
+			Passive.Magnitude = Seed.PassiveMagnitude;
+			Passive.TargetScope = ETLWEffectTargetScope::SelfLane;
+			Passive.Trigger = Seed.PassiveTrigger;
+			Row.Effects.Add(Passive);
+		}
+
+		if (FTLWCardTableRow* Existing = CardTable->FindRow<FTLWCardTableRow>(FName(Seed.Id), TEXT("seed"), false))
+		{
+			// 结构迁移：Keywords 列已删除，冲锋/被动改为效果条目，已有行也要补上
+			Existing->Effects = Row.Effects;
 			continue;
 		}
 		CardTable->AddRow(FName(Seed.Id), Row);
@@ -240,13 +247,28 @@ bool FTLWEditorSeedTables::RunTest(const FString& Parameters)
 
 		if (Seed.bCharge)
 		{
-			Row.Keywords.AddTag(ChargeTag);
+			FTLWCardEffect Charge;
+			Charge.Kind = ETLWCardEffectKind::GrantCharge;
+			Charge.TargetScope = ETLWEffectTargetScope::SelfLane;
+			Charge.Trigger = ETLWCardTrigger::None;
+			Row.Effects.Add(Charge);
 		}
 
-		Row.Effect.Trigger = Seed.PassiveTrigger;
-		Row.Effect.Magnitude = Seed.PassiveMagnitude;
+		if (Seed.PassiveTrigger != ETLWCardTrigger::None && Seed.PassiveMagnitude != 0)
+		{
+			FTLWCardEffect Passive;
+			Passive.Kind = ETLWCardEffectKind::BuffAttack;
+			Passive.Magnitude = Seed.PassiveMagnitude;
+			Passive.TargetScope = ETLWEffectTargetScope::SelfLane;
+			Passive.Trigger = Seed.PassiveTrigger;
+			Row.Effects.Add(Passive);
+		}
 
-		if (CardTable->FindRow<FTLWCardTableRow>(FName(Seed.Id), TEXT("seed"), false) == nullptr)
+		if (FTLWCardTableRow* Existing = CardTable->FindRow<FTLWCardTableRow>(FName(Seed.Id), TEXT("seed"), false))
+		{
+			Existing->Effects = Row.Effects;
+		}
+		else
 		{
 			CardTable->AddRow(FName(Seed.Id), Row);
 		}
@@ -261,12 +283,16 @@ bool FTLWEditorSeedTables::RunTest(const FString& Parameters)
 		Row.bStarter = Seed.bStarter;
 		Row.Cost = Seed.Cost;
 		Row.RulesText = Seed.RulesText;
-		Row.Effect.Kind = Seed.Kind;
-		Row.Effect.Magnitude = Seed.Magnitude;
-		Row.Effect.TargetScope = Seed.TargetScope;
+		FTLWCardEffect SpellEffect;
+		SpellEffect.Kind = Seed.Kind;
+		SpellEffect.Magnitude = Seed.Magnitude;
+		SpellEffect.TargetScope = Seed.TargetScope;
+		SpellEffect.Trigger = ETLWCardTrigger::None;
+		Row.Effects.Add(SpellEffect);
 
-		if (CardTable->FindRow<FTLWCardTableRow>(FName(Seed.Id), TEXT("seed"), false) != nullptr)
+		if (FTLWCardTableRow* Existing = CardTable->FindRow<FTLWCardTableRow>(FName(Seed.Id), TEXT("seed"), false))
 		{
+			Existing->Effects = Row.Effects;
 			continue;
 		}
 		CardTable->AddRow(FName(Seed.Id), Row);
@@ -312,7 +338,7 @@ bool FTLWEditorSeedTables::RunTest(const FString& Parameters)
 			Row->RulesText = ComplexSeed.RulesText;
 		}
 
-		Row->ExtraEffects.Reset();
+		Row->Effects.Reset();
 
 		// 效果 1：入场推秤 -2（负值 = 推向对面）
 		{
@@ -321,7 +347,7 @@ bool FTLWEditorSeedTables::RunTest(const FString& Parameters)
 			Effect.Magnitude = -2;
 			Effect.TargetScope = ETLWEffectTargetScope::None;
 			Effect.Trigger = ETLWCardTrigger::None;
-			Row->ExtraEffects.Add(Effect);
+			Row->Effects.Add(Effect);
 		}
 
 		// 效果 2：己方回合结束时，己方所有随从获得冲锋
@@ -331,7 +357,7 @@ bool FTLWEditorSeedTables::RunTest(const FString& Parameters)
 			Effect.Magnitude = 0;
 			Effect.TargetScope = ETLWEffectTargetScope::AllFriendlyMinions;
 			Effect.Trigger = ETLWCardTrigger::OwnerTurnEnd;
-			Row->ExtraEffects.Add(Effect);
+			Row->Effects.Add(Effect);
 		}
 	}
 

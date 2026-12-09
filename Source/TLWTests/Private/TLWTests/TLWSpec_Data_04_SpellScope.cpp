@@ -27,19 +27,21 @@ bool FTLWSpec_Data04_SpellScope::RunTest(const FString& Parameters)
 		return false;
 	}
 
-	AddInfo(FString::Printf(TEXT("铁壁：Category=%d EffectKind=%d Scope=%d Magnitude=%d Cost=%d"),
-		static_cast<int32>(Row->Category), static_cast<int32>(Row->Effect.Kind),
-		static_cast<int32>(Row->Effect.TargetScope), Row->Effect.Magnitude, Row->Cost));
-
 	TestTrue(TEXT("铁壁是法术"), Row->Category == ETLWCardCategory::Spell);
-	TestTrue(TEXT("铁壁的效果是给护盾"), Row->Effect.Kind == ETLWCardEffectKind::GrantShield);
-	TestTrue(TEXT("铁壁的目标范围是「选己方随从」"), Row->Effect.TargetScope == ETLWEffectTargetScope::ChosenFriendlyMinion);
-	TestEqual(TEXT("铁壁的护盾量 3"), Row->Effect.Magnitude, 3);
+	if (TestEqual(TEXT("铁壁带一条效果"), Row->Effects.Num(), 1))
+	{
+		AddInfo(FString::Printf(TEXT("铁壁：Category=%d EffectKind=%d Scope=%d Magnitude=%d Cost=%d"),
+			static_cast<int32>(Row->Category), static_cast<int32>(Row->Effects[0].Kind),
+			static_cast<int32>(Row->Effects[0].TargetScope), Row->Effects[0].Magnitude, Row->Cost));
+		TestTrue(TEXT("铁壁的效果是给护盾"), Row->Effects[0].Kind == ETLWCardEffectKind::GrantShield);
+		TestTrue(TEXT("铁壁的目标范围是「选己方随从」"), Row->Effects[0].TargetScope == ETLWEffectTargetScope::ChosenFriendlyMinion);
+		TestEqual(TEXT("铁壁的护盾量 3"), Row->Effects[0].Magnitude, 3);
+	}
 	TestEqual(TEXT("铁壁费用 1"), Row->Cost, 1);
 
 	// 规则层：指向己方随从的法术应能打出并加上护盾（不依赖界面）
 	TLW::FCardDefinition Spell = Row->ToCardDefinition();
-	TestTrue(TEXT("转换后 TargetKind = FriendlyMinion"), Spell.TargetKind == TLW::ETargetKind::FriendlyMinion);
+	TestTrue(TEXT("转换后 TargetKind = FriendlyMinion"), Spell.GetRequiredTargetKind() == TLW::ETargetKind::FriendlyMinion);
 
 	TLW::FCombatState State;
 	State.InitializeMatch(0, TArray<TLW::FCardDefinition>(), TLW::Rules::PlayerMaxEnergy, TArray<TLW::FCardDefinition>(), 3, 5);

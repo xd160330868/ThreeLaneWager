@@ -57,13 +57,14 @@ namespace TLW
 				Candidate.bTargetsEmptyLane = (EnemyCard == nullptr);
 				Candidate.EstimatedScalePush = EstimateScalePushForPlay(State, AiSide, Request);
 
-				switch (Definition.Effect)
+				const FCardEffect* Primary = Definition.FindChosenTargetEffect();
+				switch (Primary != nullptr ? Primary->Kind : EEffectKind::None)
 				{
 				case EEffectKind::DamageEnemyMinion:
-					Candidate.EstimatedBlockedPush = FMath::Min(Definition.EffectMagnitude, EnemyHealth);
+					Candidate.EstimatedBlockedPush = FMath::Min(Primary->Magnitude, EnemyHealth);
 					break;
 				case EEffectKind::GrantShield:
-					Candidate.EstimatedBlockedPush = Definition.EffectMagnitude;
+					Candidate.EstimatedBlockedPush = Primary->Magnitude;
 					break;
 				default:
 					Candidate.EstimatedBlockedPush = (EnemyCard != nullptr) ? FMath::Min(Definition.Attack, EnemyHealth) : 0;
@@ -93,12 +94,13 @@ namespace TLW
 		const FCardInstance* EnemyCard = State.GetBoard().GetCard(OppositeFaction(AiSide), Request.Lane);
 		const int32 EnemyHealth = (EnemyCard != nullptr) ? EffectiveHealth(*EnemyCard) : 0;
 
-		switch (Definition.Effect)
+		const FCardEffect* Primary = Definition.FindChosenTargetEffect();
+		switch (Primary != nullptr ? Primary->Kind : EEffectKind::None)
 		{
 		case EEffectKind::DamageEnemyMinion:
-			return FMath::Max(0, Definition.EffectMagnitude - EnemyHealth);
+			return FMath::Max(0, Primary->Magnitude - EnemyHealth);
 		case EEffectKind::BuffAttack:
-			return Definition.EffectMagnitude;
+			return Primary->Magnitude;
 		case EEffectKind::GrantShield:
 		case EEffectKind::DrawCards:
 			return 0;
@@ -111,7 +113,7 @@ namespace TLW
 			return 0;
 		}
 
-		if (!Definition.bCharge)
+		if (!Definition.HasEffect(EEffectKind::GrantCharge))
 		{
 			return 0;
 		}

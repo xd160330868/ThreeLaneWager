@@ -41,9 +41,11 @@ namespace
 		FCardInstance BoltCard;
 		FCardDefinition BoltDefinition = Test::MakeCard(TEXT("Bolt"), 2, 0, 0);
 		BoltDefinition.Type = ECardType::Spell;
-		BoltDefinition.Effect = EEffectKind::DamageEnemyMinion;
-		BoltDefinition.EffectMagnitude = 3;
-		BoltDefinition.TargetKind = ETargetKind::EnemyMinion;
+		FCardEffect BoltEffect;
+		BoltEffect.Kind = EEffectKind::DamageEnemyMinion;
+		BoltEffect.Magnitude = 3;
+		BoltEffect.TargetKind = ETargetKind::EnemyMinion;
+		BoltDefinition.Effects.Add(BoltEffect);
 		BoltCard.ResetForPlay(BoltDefinition, EFaction::Opponent, 903, StatsFactory);
 		Ai.Hand.AddCard(BoltCard);
 

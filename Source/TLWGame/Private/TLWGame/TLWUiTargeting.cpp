@@ -43,7 +43,7 @@ namespace TLW
 				return FirstEmptyLane(State, Side);
 			}
 
-			switch (Definition.TargetKind)
+			switch (Definition.GetRequiredTargetKind())
 			{
 			case ETargetKind::EnemyMinion:
 				return FirstOccupiedLane(State, OppositeFaction(Side));

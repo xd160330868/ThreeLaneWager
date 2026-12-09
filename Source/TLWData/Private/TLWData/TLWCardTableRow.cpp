@@ -72,11 +72,14 @@ bool FTLWCardTableRow::Validate(FString& OutError) const
 			return false;
 		}
 
-		// 随从出场时玩家没有选目标的机会：效果必须自带自动范围
-		if (RequiresPlayerChoice(Effect.TargetScope))
+		// 随从出场时玩家没有选目标的机会：每条效果都必须自带自动范围
+		for (const FTLWCardEffect& Each : Effects)
 		{
-			OutError = FString::Printf(TEXT("%s：随从卡的效果不能要求玩家选目标"), *CardId.ToString());
-			return false;
+			if (RequiresPlayerChoice(Each.TargetScope))
+			{
+				OutError = FString::Printf(TEXT("%s：随从卡的效果不能要求玩家选目标"), *CardId.ToString());
+				return false;
+			}
 		}
 
 		return true;
@@ -84,14 +87,19 @@ bool FTLWCardTableRow::Validate(FString& OutError) const
 
 	if (IsSpell())
 	{
-		if (Effect.IsEmpty())
+		bool bHasRealEffect = false;
+		for (const FTLWCardEffect& Each : Effects)
+		{
+			if (!Each.IsEmpty() && Each.Kind != ETLWCardEffectKind::None)
+			{
+				bHasRealEffect = true;
+				break;
+			}
+		}
+
+		if (!bHasRealEffect)
 		{
 			OutError = FString::Printf(TEXT("%s：法术卡没有任何效果"), *CardId.ToString());
-			return false;
-		}
-		if (Effect.Kind == ETLWCardEffectKind::None)
-		{
-			OutError = FString::Printf(TEXT("%s：法术卡的效果种类为空"), *CardId.ToString());
 			return false;
 		}
 		return true;
@@ -117,19 +125,11 @@ TLW::FCardDefinition FTLWCardTableRow::ToCardDefinition() const
 		Definition.Health = Minion.Health;
 		Definition.Shield = Minion.Shield;
 		Definition.AttacksPerTurn = FMath::Max(1, Minion.AttacksPerTurn);
-		Definition.bCharge = Keywords.HasTagExact(TLWTag::Card_Keyword_Charge);
 	}
 
-	// 效果字段两类卡共用
-	Definition.Effect = ToCoreEffectKind(Effect.Kind);
-	Definition.EffectMagnitude = Effect.Magnitude;
-	Definition.TargetKind = ToCoreTargetKind(Effect.TargetScope);
-	Definition.Trigger = ToCoreTriggerKind(Effect.Trigger);
-	Definition.TriggerMagnitude = (Effect.Trigger != ETLWCardTrigger::None) ? Effect.Magnitude : 0;
-
-	// 附加效果：各自带种类/数值/目标/触发时机
-	Definition.ExtraEffects.Reset();
-	for (const FTLWCardEffect& Extra : ExtraEffects)
+	// 效果：单一数组，每条各自带种类 / 数值 / 目标 / 触发时机
+	Definition.Effects.Reset();
+	for (const FTLWCardEffect& Extra : Effects)
 	{
 		if (Extra.IsEmpty())
 		{
@@ -141,7 +141,7 @@ TLW::FCardDefinition FTLWCardTableRow::ToCardDefinition() const
 		Converted.Magnitude = Extra.Magnitude;
 		Converted.TargetKind = ToCoreTargetKind(Extra.TargetScope);
 		Converted.Trigger = ToCoreTriggerKind(Extra.Trigger);
-		Definition.ExtraEffects.Add(Converted);
+		Definition.Effects.Add(Converted);
 	}
 
 	return Definition;

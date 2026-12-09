@@ -173,14 +173,8 @@ namespace TLW
 				continue;
 			}
 
-			// 主效果（老字段）只在回合开始时按攻击加成处理，保持既有卡不变
-			if (TriggerKind == ETriggerKind::OwnerTurnStart && Card->Definition.Trigger == ETriggerKind::OwnerTurnStart)
-			{
-				Card->AddAttack(Card->Definition.TriggerMagnitude);
-			}
-
-			// 附加效果：按各自的触发时机结算
-			for (const FCardEffect& Effect : Card->Definition.ExtraEffects)
+			// 按各自的触发时机结算这张卡的所有效果
+			for (const FCardEffect& Effect : Card->Definition.Effects)
 			{
 				if (Effect.Trigger == TriggerKind)
 				{

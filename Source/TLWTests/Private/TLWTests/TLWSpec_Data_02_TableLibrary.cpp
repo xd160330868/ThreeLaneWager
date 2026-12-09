@@ -36,16 +36,25 @@ bool FTLWSpec_Data_TableLibrary::RunTest(const FString& Parameters)
 	Charger.Cost = 2;
 	Charger.Minion.Attack = 3;
 	Charger.Minion.Health = 1;
-	Charger.Keywords.AddTag(ChargeTag);
+	{
+		FTLWCardEffect Charge;
+		Charge.Kind = ETLWCardEffectKind::GrantCharge;
+		Charge.TargetScope = ETLWEffectTargetScope::SelfLane;
+		Charger.Effects.Add(Charge);
+	}
 	CardTable->AddRow(TEXT("Charger"), Charger);
 
 	FTLWCardTableRow Bolt;
 	Bolt.CardId = TEXT("Bolt");
 	Bolt.Category = ETLWCardCategory::Spell;
 	Bolt.Cost = 2;
-	Bolt.Effect.Kind = ETLWCardEffectKind::DamageEnemyMinion;
-	Bolt.Effect.Magnitude = 3;
-	Bolt.Effect.TargetScope = ETLWEffectTargetScope::ChosenEnemyMinion;
+	{
+		FTLWCardEffect Damage;
+		Damage.Kind = ETLWCardEffectKind::DamageEnemyMinion;
+		Damage.Magnitude = 3;
+		Damage.TargetScope = ETLWEffectTargetScope::ChosenEnemyMinion;
+		Bolt.Effects.Add(Damage);
+	}
 	CardTable->AddRow(TEXT("Bolt"), Bolt);
 
 	TStrongObjectPtr<UDataTable> OpponentTable(NewObject<UDataTable>());
@@ -67,14 +76,14 @@ bool FTLWSpec_Data_TableLibrary::RunTest(const FString& Parameters)
 	if (TestNotNull(TEXT("查到 Charger"), ChargerCard))
 	{
 		TestEqual(TEXT("费用来自数据行"), ChargerCard->Cost, 2);
-		TestTrue(TEXT("冲锋来自 GameplayTag"), ChargerCard->bCharge);
+		TestTrue(TEXT("冲锋来自 GrantCharge 效果"), ChargerCard->HasEffect(EEffectKind::GrantCharge));
 	}
 
 	const FCardDefinition* BoltCard = Library.FindCard(TEXT("Bolt"));
 	if (TestNotNull(TEXT("查到 Bolt"), BoltCard))
 	{
 		TestTrue(TEXT("法术类型"), BoltCard->Type == ECardType::Spell);
-		TestTrue(TEXT("效果映射"), BoltCard->Effect == EEffectKind::DamageEnemyMinion);
+		TestTrue(TEXT("效果映射"), BoltCard->HasEffect(EEffectKind::DamageEnemyMinion));
 	}
 	TestTrue(TEXT("查不到就是空指针"), Library.FindCard(TEXT("Missing")) == nullptr);
 
