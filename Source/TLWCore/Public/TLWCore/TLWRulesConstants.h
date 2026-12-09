@@ -29,6 +29,17 @@ namespace TLW
 		/** 牌组成长上限：与起始张数解耦，保留原来的 54（战后选牌不会再涨超过这个数） */
 		inline constexpr int32 DeckSizeLimit = 54;
 
+	/**
+	 * 新的一轮种子：取自当前 UTC 时间（比毫秒更细，100ns 刻度），混散后取 31 位。
+	 * 只影响「这一轮是哪一轮」；战斗内的一切仍然由 RoundSeed 确定性推导，读档可复现。
+	 */
+	inline int32 MakeTimeSeed()
+	{
+		const int64 Ticks = FDateTime::UtcNow().GetTicks();
+		const int64 Mixed = Ticks ^ (Ticks >> 21) ^ (Ticks >> 42);
+		return static_cast<int32>(Mixed & 0x7FFFFFFF) | 1;
+	}
+
 	/** 每场战斗种子的偏移步长：同一轮里三场不会抽到完全相同的手牌 */
 	inline constexpr int32 MatchSeedStride = 977;
 

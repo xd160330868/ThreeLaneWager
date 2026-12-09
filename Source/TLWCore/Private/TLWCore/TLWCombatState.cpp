@@ -31,7 +31,10 @@ namespace TLW
 		}
 
 		Factions[0].Initialize(EFaction::Player, InPlayerMaxEnergy, PlayerDeck, InSeed);
-		Factions[1].Initialize(EFaction::Opponent, InOpponentMaxEnergy, OpponentDeck, InSeed);
+
+		// 对手用派生种子：两边牌组相同时不能洗出同一套顺序（否则手牌完全一样）
+		const int32 OpponentSeed = static_cast<int32>((static_cast<uint32>(InSeed) * 2654435761u) ^ 0x5F3759DFu);
+		Factions[1].Initialize(EFaction::Opponent, InOpponentMaxEnergy, OpponentDeck, OpponentSeed);
 
 		Factions[0].Deck.StatsFactory = StatsFactory;
 		Factions[1].Deck.StatsFactory = StatsFactory;

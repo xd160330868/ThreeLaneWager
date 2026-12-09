@@ -710,6 +710,10 @@ bool ATLWGameModeBase::StartNewGame()
 		Facade->DeleteSave();
 	}
 
+	// 每一局都换种子：与当前时间相关，所以两次开局的起手牌不会一样
+	CurrentSeed = TLW::Rules::MakeTimeSeed();
+	UE_LOG(LogTemp, Display, TEXT("TLW 新的一轮：种子=%d"), CurrentSeed);
+
 	const bool bStarted = StartNewRun(CurrentSeed);
 	if (bStarted)
 	{
