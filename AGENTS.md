@@ -35,6 +35,20 @@ python "C:/Users/xd160/.dsh/skills/local-vision/scripts/vision.py" shot.png --as
 - 只用于判断整体观感、重叠、对齐、配色；**精确间距/坐标/字号一律走 UE 控件树与 slot 几何 dump**，不要问模型。
 - 单次约 15–20 秒，显存占用约 5.9GB，与编辑器同跑时注意争用（`ollama stop qwen3-vl:8b` 释放）。
 
+## MCP 掉线自检
+
+UE 编辑器每重启一次（每次 C++ 编译都会），MCP 会话全部作废，客户端会在下一次工具调用时报一次 "server dropped this MCP session"。**这不是故障，重试即可**。
+
+先确认到底是哪种：
+
+```bash
+python "C:/Users/xd160/.dsh/tools/mcp-health.py"; echo exit=$?
+```
+
+- `exit=0` 且 printing tools=3 → 服务健康，刚才只是会话失效，直接重试原调用。
+- `exit=2` → 编辑器没开或 MCP 服务没起，别浪费时间重试，先开编辑器。
+- `exit=3` → 握手失败（协议/版本异常），需要重启 DSH Host。
+
 ## 版本控制
 
 - 提交信息：`type(scope): 中文描述`。

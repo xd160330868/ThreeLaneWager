@@ -28,6 +28,26 @@ namespace TLW
 		Ar << bCleared;
 		Ar << PlayerDeck;
 		Ar << TakenRewards;
+
+		Ar << AddRewardsRemaining;
+		Ar << RemoveRewardsRemaining;
+		Ar << AddRewardOffers;
+
+		int32 ConsumedCount = AddRewardConsumed.Num();
+		Ar << ConsumedCount;
+		if (Ar.IsLoading())
+		{
+			AddRewardConsumed.SetNum(ConsumedCount);
+		}
+		for (int32 Index = 0; Index < ConsumedCount; ++Index)
+		{
+			uint8 Flag = (AddRewardConsumed.IsValidIndex(Index) && AddRewardConsumed[Index]) ? 1 : 0;
+			Ar << Flag;
+			if (Ar.IsLoading() && AddRewardConsumed.IsValidIndex(Index))
+			{
+				AddRewardConsumed[Index] = Flag != 0;
+			}
+		}
 		return true;
 	}
 

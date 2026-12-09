@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
 #include "TLWGame/TLWUiTypes.h"
+#include "TLWGame/TLWUIScreen.h"
 #include "TLWPileScreenWidget.generated.h"
 
 class UButton;
@@ -14,6 +15,23 @@ class UVerticalBox;
 class UTLWCardWidget;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnTLWPileScreenClosed);
+
+/** 选牌模式按「确定」：带回选中的下标（以后要多选，所以是数组） */
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnTLWPileSelectionConfirmed, const TArray<int32>&, SelectedIndices);
+
+/** 牌堆里一张卡的点击代理 */
+UCLASS()
+class TLWGAME_API UTLWPileCardEntry : public UObject
+{
+	GENERATED_BODY()
+
+public:
+	UPROPERTY() int32 CardIndex = 0;
+	UPROPERTY() TWeakObjectPtr<class UTLWPileScreenWidget> Owner;
+
+	UFUNCTION()
+	void HandleClicked(class UTLWCardWidget* Card);
+};
 
 /** 牌堆界面里要显示的一张牌 */
 USTRUCT(BlueprintType)
@@ -49,7 +67,7 @@ struct TLWGAME_API FTLWPileCardView
  * 具体显示哪些牌由 GameMode 通过 ShowCards 灌进来——界面不认识规则层。
  */
 UCLASS(Abstract)
-class TLWGAME_API UTLWPileScreenWidget : public UUserWidget
+class TLWGAME_API UTLWPileScreenWidget : public UTLWUIScreen
 {
 	GENERATED_BODY()
 
@@ -70,6 +88,25 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "TLW|UI")
 	int32 GetDisplayedCount() const { return DisplayedCount; }
+
+	UPROPERTY(BlueprintAssignable, Category = "TLW|UI")
+	FOnTLWPileSelectionConfirmed OnSelectionConfirmed;
+
+	/**
+	 * 进入选牌模式：卡牌可点、选中放大变绿，「确定」出现且未选时不可点。
+	 * MaxSelect 是上限（1 = 单选；>1 为以后的多选预留）。
+	 */
+	UFUNCTION(BlueprintCallable, Category = "TLW|UI")
+	void BeginSelectMode(int32 MaxSelect, const FText& InTitle);
+
+	UFUNCTION(BlueprintCallable, Category = "TLW|UI")
+	void EndSelectMode();
+
+	UFUNCTION(BlueprintPure, Category = "TLW|UI")
+	bool IsSelecting() const { return bSelecting; }
+
+	UFUNCTION(BlueprintPure, Category = "TLW|UI")
+	const TArray<int32>& GetSelectedIndices() const { return SelectedIndices; }
 
 	/** 每行张数（与 WBP 里 1440 宽 = 9 × (140+20) 对齐） */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "TLW|UI")
@@ -115,6 +152,13 @@ protected:
 	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "TLW|UI")
 	TObjectPtr<UButton> CloseButton;
 
+	/** 选牌模式的确定键：仅查看牌堆时隐藏 */
+	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "TLW|UI")
+	TObjectPtr<UButton> ConfirmButton;
+
+	UFUNCTION()
+	void HandleConfirmClicked();
+
 	/** 卡牌控件类；留空时自动加载 WBP_Card */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "TLW|UI")
 	TSubclassOf<UTLWCardWidget> CardWidgetClass;
@@ -122,6 +166,21 @@ protected:
 private:
 	ETLWPileKind CurrentPile = ETLWPileKind::DrawPile;
 	int32 DisplayedCount = 0;
+
+	// —— 选牌模式 ——
+	bool bSelecting = false;
+	int32 MaxSelect = 1;
+	FText SelectTitle;
+	TArray<int32> SelectedIndices;
+	TArray<TObjectPtr<class UTLWPileCardEntry>> CardEntries;
+
+	void HandleCardClicked(int32 CardIndex);
+	void RefreshSelectionVisuals();
+	void RefreshConfirmState();
+
+public:
+	/** 卡牌点击代理：把「点了第几张」带回来 */
+	void NotifyCardClicked(int32 CardIndex) { HandleCardClicked(CardIndex); }
 	void ClearGrid();
 	TSubclassOf<UTLWCardWidget> ResolveCardClass();
 

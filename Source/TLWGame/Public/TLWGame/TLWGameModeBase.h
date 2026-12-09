@@ -7,6 +7,7 @@
 #include "TLWGame/TLWPileScreenWidget.h"
 #include "TLWSaveLoadInGameSubsystem.h"
 #include "TLWGame/TLWMainMenuWidget.h"
+#include "TLWGame/TLWRewardWidget.h"
 #include "TLWAbilities/TLWGasCardStats.h"
 #include "TLWContent/TLWSession.h"
 #include "TLWData/TLWCardLibraryDataTable.h"
@@ -88,6 +89,15 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "TLW|UI")
 	TObjectPtr<UTLWMainMenuWidget> MainMenuWidget;
 
+	UPROPERTY(BlueprintReadOnly, Category = "TLW|UI")
+	TObjectPtr<UTLWRewardWidget> RewardWidget;
+
+	UPROPERTY(BlueprintReadOnly, Category = "TLW|UI")
+	TObjectPtr<UTLWSelectRewardWidget> SelectRewardWidget;
+
+	/** 正在选的三选一奖励下标 */
+	int32 ActiveOfferIndex = INDEX_NONE;
+
 	/** 当前显示中的战斗界面 */
 	UPROPERTY(BlueprintReadOnly, Category = "TLW|UI")
 	TObjectPtr<UTLWBattleWidget> BattleWidget;
@@ -105,6 +115,13 @@ public:
 	/** 主界面「继续游戏」：读最近一次自动存档并恢复 */
 	UFUNCTION(BlueprintCallable, Category = "TLW|Save")
 	bool ContinueGame();
+
+	/** 显示战后奖励界面（两选一加牌 ×2 + 删牌 ×1），点继续才进下一场 */
+	UFUNCTION(BlueprintCallable, Category = "TLW|UI")
+	void ShowRewardScreen();
+
+	UFUNCTION(BlueprintCallable, Category = "TLW|UI")
+	void HideRewardScreen();
 
 	/** 显示主界面（标题 / 开始新游戏 / 继续游戏 / 退出游戏） */
 	UFUNCTION(BlueprintCallable, Category = "TLW|UI")
@@ -185,6 +202,19 @@ private:
 	UFUNCTION() void HandleMainMenuNewGame();
 	UFUNCTION() void HandleMainMenuContinue();
 	UFUNCTION() void HandleMainMenuQuit();
+
+	UFUNCTION() void HandleRewardOpenCards(int32 OfferIndex);
+	UFUNCTION() void HandleRewardOpenRemove();
+	UFUNCTION() void HandleRewardContinue();
+	UFUNCTION() void HandleSelectRewardChosen(int32 ChoiceIndex);
+	UFUNCTION() void HandleSelectRewardBack();
+	UFUNCTION() void HandleDeckSelectionConfirmed(const TArray<int32>& SelectedIndices);
+
+	/** 用当前会话状态刷新奖励界面 */
+	void RefreshRewardScreen();
+
+	/** 卡 Id → 牌堆界面的卡面数据（奖励界面与删牌界面共用） */
+	FTLWPileCardView MakeRewardCardView(FName CardId) const;
 	UFUNCTION() void HandlePauseMainMenuClicked();
 
 	/** 最近一次结束回合的过程记录（演出期间持有） */

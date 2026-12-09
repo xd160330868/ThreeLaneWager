@@ -404,6 +404,11 @@ void UTLWBattleWidget::SpawnDamagePopup(TLW::EFaction Side, TLW::ELane Lane, int
 	DamagePopups.Add(State);
 }
 
+float UTLWBattleWidget::ScaleNormalizedFor(int32 Value) const
+{
+	return (Value - TLW::Rules::ScaleMin) / static_cast<float>(TLW::Rules::ScaleMax - TLW::Rules::ScaleMin);
+}
+
 void UTLWBattleWidget::ApplySequenceEvent(int32 Index)
 {
 	if (!SequenceEvents.IsValidIndex(Index))
@@ -454,11 +459,9 @@ void UTLWBattleWidget::ApplySequenceEvent(int32 Index)
 
 		if (Event.ScalePush > 0)
 		{
-			const int32 Current = FMath::RoundToInt((ScaleTargetPercent >= 0.0f ? ScaleTargetPercent : 0.5f) * (TLW::Rules::ScaleMax - TLW::Rules::ScaleMin) + TLW::Rules::ScaleMin);
-			const int32 Next = FMath::Clamp(Current + (Event.Side == TLW::EFaction::Player ? Event.ScalePush : -Event.ScalePush),
-				TLW::Rules::ScaleMin, TLW::Rules::ScaleMax);
-			SetScale(Next, (Next - TLW::Rules::ScaleMin) / static_cast<float>(TLW::Rules::ScaleMax - TLW::Rules::ScaleMin));
-			ScaleTargetPercent = (Next - TLW::Rules::ScaleMin) / static_cast<float>(TLW::Rules::ScaleMax - TLW::Rules::ScaleMin);
+			// 读数用规则层给的真实值；只有秤条做插值动画
+			SetScale(Event.ScaleValueAfter, ScaleNormalizedFor(Event.ScaleValueAfter));
+			ScaleTargetPercent = ScaleNormalizedFor(Event.ScaleValueAfter);
 		}
 		break;
 	}
@@ -515,6 +518,7 @@ void UTLWBattleWidget::PlayTurnSequence(const TLW::FTLWTurnSequence& Sequence)
 		Event.CardId = Step.AttackerCardId;
 		Event.VictimHealthAfter = Step.VictimHealthAfter;
 		Event.VictimShieldAfter = Step.VictimShieldAfter;
+		Event.ScaleValueAfter = Step.ScaleValueAfter;
 
 		const UTLWCardWidget* AttackerWidget = GetBoardCardWidget(Step.AttackerSide, Step.Lane);
 		const FText AttackerName = (AttackerWidget != nullptr) ? AttackerWidget->GetDisplayName() : FText::FromName(Step.AttackerCardId);
@@ -568,6 +572,7 @@ void UTLWBattleWidget::PlayTurnSequence(const TLW::FTLWTurnSequence& Sequence)
 		Event.CardId = Step.AttackerCardId;
 		Event.VictimHealthAfter = Step.VictimHealthAfter;
 		Event.VictimShieldAfter = Step.VictimShieldAfter;
+		Event.ScaleValueAfter = Step.ScaleValueAfter;
 
 		const UTLWCardWidget* AttackerWidget = GetBoardCardWidget(Step.AttackerSide, Step.Lane);
 		const FText AttackerName = (AttackerWidget != nullptr) ? AttackerWidget->GetDisplayName() : FText::FromName(Step.AttackerCardId);

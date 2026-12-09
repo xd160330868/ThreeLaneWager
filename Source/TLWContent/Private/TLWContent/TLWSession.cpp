@@ -53,6 +53,68 @@ namespace TLW
 		return StartCurrentMatch(Data.BattleSeed);
 	}
 
+void FSession::GrantRewardsIfWon()
+{
+	if (RunState == nullptr || Library == nullptr)
+	{
+		return;
+	}
+
+	TArray<FName> RewardPool;
+	Library->GetRewardPool(RewardPool);
+	if (RewardPool.Num() == 0)
+	{
+		return;
+	}
+
+	// 每场的备选用各自场次的种子，读档重进也是同一组
+	RunState->GrantPostMatchRewards(RewardPool, Rules::MakeMatchSeed(Seed, RunState->GetMatchIndex()));
+}
+
+bool FSession::HasPendingRewards() const
+{
+	return RunState != nullptr && RunState->HasPendingRewards();
+}
+
+int32 FSession::GetAddRewardsRemaining() const
+{
+	return RunState != nullptr ? RunState->GetAddRewardsRemaining() : 0;
+}
+
+int32 FSession::GetRemoveRewardsRemaining() const
+{
+	return RunState != nullptr ? RunState->GetRemoveRewardsRemaining() : 0;
+}
+
+void FSession::GetAddRewardOffer(int32 OfferIndex, TArray<FName>& OutCards) const
+{
+	OutCards.Reset();
+	if (RunState != nullptr)
+	{
+		RunState->GetAddRewardOffer(OfferIndex, OutCards);
+	}
+}
+
+bool FSession::IsAddRewardUsed(int32 OfferIndex) const
+{
+	return RunState == nullptr || RunState->IsAddRewardUsed(OfferIndex);
+}
+
+bool FSession::TakeAddReward(int32 OfferIndex, int32 ChoiceIndex)
+{
+	return RunState != nullptr && RunState->TakeAddReward(OfferIndex, ChoiceIndex);
+}
+
+bool FSession::TakeRemoveReward(int32 DeckIndex)
+{
+	return RunState != nullptr && RunState->TakeRemoveReward(DeckIndex);
+}
+
+const TArray<FName>* FSession::GetRunDeck() const
+{
+	return RunState != nullptr ? &RunState->GetPlayerDeck() : nullptr;
+}
+
 	int32 FSession::GetSeed() const
 	{
 		return Seed;
@@ -72,6 +134,10 @@ namespace TLW
 		if (IsMatchActive())
 		{
 			return EBattlePhase::InBattle;
+		}
+		if (HasPendingRewards())
+		{
+			return EBattlePhase::ChoosingReward;
 		}
 		if (Match.IsValid() && Match->IsFinished() && !bSettledForCurrentMatch)
 		{
@@ -225,6 +291,13 @@ namespace TLW
 		if (Match->GetResult() == EMatchResult::PlayerWon)
 		{
 			const bool bHasNext = RunState->RegisterMatchWin();
+
+			// 还有下一场 → 发战后奖励（2 次三选一加牌 + 1 次删牌）
+			if (bHasNext)
+			{
+				GrantRewardsIfWon();
+			}
+
 			return bHasNext || !RunState->IsRunCleared();
 		}
 

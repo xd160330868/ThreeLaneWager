@@ -78,6 +78,20 @@ public:
 	UPROPERTY(BlueprintReadWrite, Category = "TLW|Card")
 	bool bDraggable = false;
 
+	/** 可点：置为 true 时卡面参与命中测试并抛 OnCardClicked（奖励界面靠它选牌） */
+	UFUNCTION(BlueprintCallable, Category = "TLW|Card")
+	void SetClickable(bool bInClickable);
+
+	UFUNCTION(BlueprintPure, Category = "TLW|Card")
+	bool IsClickable() const { return bClickable; }
+
+	/** 选中态：略微放大 + 变绿（牌堆的选牌模式用） */
+	UFUNCTION(BlueprintCallable, Category = "TLW|Card")
+	void SetSelected(bool bInSelected);
+
+	UFUNCTION(BlueprintPure, Category = "TLW|Card")
+	bool IsSelected() const { return bSelected; }
+
 	/** 所属手牌区（拖拽时用来上报面板坐标） */
 	UPROPERTY(BlueprintReadOnly, Category = "TLW|Card")
 	TObjectPtr<class UTLWHandWidget> OwningHand;
@@ -114,6 +128,10 @@ private:
 	FVector2D ToHandPanelPosition(const FPointerEvent& InMouseEvent) const;
 
 	bool bMouseCaptured = false;
+	bool bClickable = false;
+	bool bSelected = false;
+	FLinearColor SelectedBaseColor = FLinearColor::White;
+	bool bSelectionTintApplied = false;
 	FVector2D PressScreenPosition = FVector2D::ZeroVector;
 
 	// —— 演出状态（<0 表示不在播）——

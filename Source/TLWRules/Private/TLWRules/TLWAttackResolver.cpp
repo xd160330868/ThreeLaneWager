@@ -75,10 +75,13 @@ namespace TLW
 				}
 			}
 
+			Step.ScaleValueAfter = State.GetScale().GetValue();
+
 			if (ScalePushAmount > 0)
 			{
 				Step.ScalePush = State.GetScale().Push(AttackerSide, ScalePushAmount);
 				Result.TotalScalePush += Step.ScalePush;
+				Step.ScaleValueAfter = State.GetScale().GetValue();
 			}
 
 			Result.Steps.Add(Step);

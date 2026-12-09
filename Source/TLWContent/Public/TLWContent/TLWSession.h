@@ -70,6 +70,25 @@ namespace TLW
 		/** 用存档快照重建本轮，并按存档里的战斗种子把当前场重开到开局 */
 		bool RestoreFromSaveData(const FCardLibrary& InLibrary, const FRunSaveData& Data, class IMatchValueFactory* StatsFactory = nullptr);
 
+		// —— 战后奖励（2 次三选一加牌 + 1 次删牌）——
+
+		/** 本场胜利后发奖（结算胜利时自动调用） */
+		void GrantRewardsIfWon();
+
+		bool HasPendingRewards() const;
+		int32 GetAddRewardsRemaining() const;
+		int32 GetRemoveRewardsRemaining() const;
+		void GetAddRewardOffer(int32 OfferIndex, TArray<FName>& OutCards) const;
+		bool IsAddRewardUsed(int32 OfferIndex) const;
+		bool TakeAddReward(int32 OfferIndex, int32 ChoiceIndex);
+		bool TakeRemoveReward(int32 DeckIndex);
+
+		/** 当前牌组（奖励界面要列出来给玩家删） */
+		const TArray<FName>* GetRunDeck() const;
+
+		/** 卡库（界面用来把卡 Id 翻成显示名） */
+		const FCardLibrary* GetLibrary() const { return Library; }
+
 		/** 本轮种子 */
 		int32 GetSeed() const;
 

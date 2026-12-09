@@ -19,7 +19,7 @@ namespace TLW
 	/** 存档快照（第 8 节末、第 11 节第 11 条）：场次、牌组、剩余灯、随机种子、本场开局信息。 */
 	struct TLWCONTENT_API FRunSaveData
 	{
-		static constexpr int32 CurrentVersion = 2;
+		static constexpr int32 CurrentVersion = 3;
 
 		int32 SaveVersion = CurrentVersion;
 		int32 Seed = 0;
@@ -41,6 +41,16 @@ namespace TLW
 
 		TArray<FName> PlayerDeck;
 		TArray<FName> TakenRewards;
+
+		/** 战后奖励还剩几次「三选一加牌」 */
+		int32 AddRewardsRemaining = 0;
+
+		/** 战后奖励还剩几次「删一张牌」 */
+		int32 RemoveRewardsRemaining = 0;
+
+		/** 两次加牌奖励各自的三张备选（已经用掉的那次记为已消耗） */
+		TArray<FName> AddRewardOffers;
+		TArray<bool> AddRewardConsumed;
 
 		bool Serialize(FArchive& Ar);
 		bool IsCompatible() const;

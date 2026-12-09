@@ -123,6 +123,9 @@ protected:
 	float BaseDurationFor(int32 Index) const;
 	void EnsureSpeedButton();
 
+	/** 刻度值 → 秤条百分比 */
+	float ScaleNormalizedFor(int32 Value) const;
+
 	UFUNCTION()
 	void HandleSpeedButtonClicked();
 
@@ -163,6 +166,9 @@ private:
 		// 受击方这一击之后的状态（立刻刷新卡面用）
 		int32 VictimHealthAfter = 0;
 		int32 VictimShieldAfter = 0;
+
+		/** 推秤之后的真实读数 */
+		int32 ScaleValueAfter = 0;
 
 		// 对手出牌：召唤牌摆在场上需要的样子
 		bool bIsMinion = false;

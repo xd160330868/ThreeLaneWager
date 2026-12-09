@@ -36,6 +36,9 @@ namespace TLW
 		/** 受击方在这一次攻击之后的生命 / 护盾（界面立刻更新，不等整轮结算完） */
 		int32 VictimHealthAfter = 0;
 		int32 VictimShieldAfter = 0;
+
+		/** 推秤之后刻度秤的真实读数（界面照这个显示，不要自己算） */
+		int32 ScaleValueAfter = 0;
 	};
 
 	struct FAttackPhaseResult

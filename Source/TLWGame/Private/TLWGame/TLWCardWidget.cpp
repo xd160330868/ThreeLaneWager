@@ -122,6 +122,46 @@ FVector2D UTLWCardWidget::ToHandPanelPosition(const FPointerEvent& InMouseEvent)
 	return FVector2D(Local.X - Size.X * 0.5f, Local.Y - Size.Y);
 }
 
+void UTLWCardWidget::SetSelected(bool bInSelected)
+{
+	bSelected = bInSelected;
+
+	// 放大一点点，尺度感比整块变色更容易被认出来
+	FWidgetTransform Transform = GetRenderTransform();
+	Transform.Scale = bSelected ? FVector2D(1.08f, 1.08f) : FVector2D(1.0f, 1.0f);
+	SetRenderTransform(Transform);
+
+	if (CardFrame != nullptr)
+	{
+		if (bSelected && !bSelectionTintApplied)
+		{
+			SelectedBaseColor = CardFrame->GetBrushColor();
+			bSelectionTintApplied = true;
+		}
+
+		if (bSelected)
+		{
+			CardFrame->SetBrushColor(FLinearColor(
+				SelectedBaseColor.R * 0.55f,
+				FMath::Min(1.0f, SelectedBaseColor.G * 1.0f + 0.35f),
+				SelectedBaseColor.B * 0.55f,
+				SelectedBaseColor.A));
+		}
+		else if (bSelectionTintApplied)
+		{
+			CardFrame->SetBrushColor(SelectedBaseColor);
+			bSelectionTintApplied = false;
+		}
+	}
+}
+
+void UTLWCardWidget::SetClickable(bool bInClickable)
+{
+	bClickable = bInClickable;
+	// 不可点的卡（牌堆展示）保持穿透，避免挡住滚动与点击
+	SetVisibility(bInClickable ? ESlateVisibility::Visible : ESlateVisibility::HitTestInvisible);
+}
+
 FReply UTLWCardWidget::NativeOnMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
 {
 	if (InMouseEvent.GetEffectingButton() != EKeys::LeftMouseButton)
