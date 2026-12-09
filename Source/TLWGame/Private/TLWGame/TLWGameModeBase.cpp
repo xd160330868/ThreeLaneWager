@@ -1663,7 +1663,17 @@ bool ATLWGameModeBase::StartNewRun(int32 Seed)
 	{
 		return false;
 	}
-	const bool bOk = Session.StartNewRun(Library, Seed, StatsFactory.Get());
+	// 蓝图里填了覆盖牌组就直接用它（测试各种开局用）；留空走数据表
+	bool bOk = false;
+	if (StarterDeckOverride.Num() > 0)
+	{
+		UE_LOG(LogTemp, Display, TEXT("TLW 开局：使用蓝图覆盖牌组（%d 张）"), StarterDeckOverride.Num());
+		bOk = Session.StartNewRunWithDeck(Library, Seed, StarterDeckOverride, StatsFactory.Get());
+	}
+	else
+	{
+		bOk = Session.StartNewRun(Library, Seed, StatsFactory.Get());
+	}
 	RefreshUI();
 	if (bOk)
 	{

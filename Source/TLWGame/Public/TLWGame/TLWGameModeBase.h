@@ -76,6 +76,13 @@ public:
 	UFUNCTION(BlueprintPure, Category = "TLW|State")
 	FText GetOpponentRulesText() const;
 
+	/**
+	 * 初始牌组覆盖（给蓝图子类做测试用）：留空 = 用卡表里 bStarter + bInStarterDeck 的卡。
+	 * 填了就用这份列表原样开局（想测 1 张牌就填 1 个 Id），卡 Id 来自 DT_Cards 的行名。
+	 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "TLW|Deck")
+	TArray<FName> StarterDeckOverride;
+
 	/** 战斗界面控件类（编辑器里做的 WBP；默认指向 /Game/UI/WBP_Battle） */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "TLW|UI")
 	TSoftClassPtr<UUserWidget> BattleWidgetClass;

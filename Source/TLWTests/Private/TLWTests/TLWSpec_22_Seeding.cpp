@@ -3,6 +3,8 @@
 
 #include "TLWCore/TLWCombatState.h"
 #include "TLWCore/TLWRulesConstants.h"
+#include "TLWContent/TLWSession.h"
+#include "TLWTestCardLibrary.h"
 #include "TLWTestFixtures.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -74,6 +76,36 @@ bool FTLWSpec_22_Seeding::RunTest(const FString& Parameters)
 
 		TestTrue(TEXT("种子非零"), First != 0 && Second != 0);
 		TestTrue(TEXT("两次开局种子不同（与时间相关）"), First != Second);
+	}
+
+	// —— 4. 外部指定牌组（蓝图覆盖用）：原样开局，不再按卡表铺满 ——
+	{
+		TLW::Test::FInMemoryCardLibrary Library;
+		const FName OnlyCard(TEXT("OnlyCard"));
+		Library.Cards.Add(OnlyCard, Test::MakeCard(OnlyCard, 1, 1, 1));
+		Library.StarterDeck.Add(OnlyCard);
+
+		// 开局要有一个对手可用
+		FOpponentProfile Boss;
+		Boss.Id = TEXT("OverrideBoss");
+		Boss.DisplayName = FText::FromString(TEXT("测试对手"));
+		Boss.DeckCardIds.Add(OnlyCard);
+		Boss.EnergyPerTurn = 3;
+		Library.OpponentProfiles.Add(Boss.Id, Boss);
+		Library.OpponentOrder.Add(Boss.Id);
+
+		TArray<FName> OverrideDeck;
+		OverrideDeck.Add(OnlyCard);
+		OverrideDeck.Add(OnlyCard);
+
+		FSession Session;
+		TestTrue(TEXT("用指定牌组开局成功"), Session.StartNewRunWithDeck(Library, 999, OverrideDeck));
+
+		const TArray<FName>* RunDeck = Session.GetRunDeck();
+		if (TestNotNull(TEXT("拿得到牌组"), RunDeck))
+		{
+			TestEqual(TEXT("牌组就是给定那两张"), RunDeck->Num(), 2);
+		}
 	}
 
 	return true;

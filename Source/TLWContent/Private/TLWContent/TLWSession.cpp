@@ -36,6 +36,22 @@ namespace TLW
 		return StartCurrentMatch();
 	}
 
+	bool FSession::StartNewRunWithDeck(const FCardLibrary& InLibrary, int32 InSeed, const TArray<FName>& InDeck, IMatchValueFactory* InStatsFactory)
+	{
+		if (InDeck.Num() == 0)
+		{
+			return StartNewRun(InLibrary, InSeed, InStatsFactory);
+		}
+
+		Library = &InLibrary;
+		Seed = InSeed;
+		StatsFactory = InStatsFactory;
+
+		RunState = MakeUnique<FRunState>();
+		RunState->StartNewRun(InSeed, InDeck);
+		return StartCurrentMatch();
+	}
+
 	bool FSession::RestoreFromSaveData(const FCardLibrary& InLibrary, const FRunSaveData& Data, IMatchValueFactory* InStatsFactory)
 	{
 		Library = &InLibrary;
