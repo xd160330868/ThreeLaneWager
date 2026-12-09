@@ -68,8 +68,8 @@ namespace
 		{ TEXT("LedgerApprentice"), TEXT("账房学徒"), 1, 1, 2, 0, false, false, ETLWCardTrigger::None, 0, TEXT("") },
 		{ TEXT("LedgerThug"),       TEXT("账房打手"), 2, 2, 2, 0, false, false, ETLWCardTrigger::None, 0, TEXT("") },
 		{ TEXT("Collector"),        TEXT("收款人"),   3, 2, 4, 0, false, false, ETLWCardTrigger::None, 0, TEXT("") },
-		{ TEXT("Cleaver"),          TEXT("屠刀"),     1, 3, 1, 0, false, false, ETLWCardTrigger::None, 0, TEXT("") },
-		{ TEXT("Bull"),             TEXT("蛮牛"),     2, 4, 2, 0, false, false, ETLWCardTrigger::None, 0, TEXT("") },
+		{ TEXT("Cleaver"),          TEXT("屠刀"),     1, 2, 1, 0, false, false, ETLWCardTrigger::None, 0, TEXT("") },
+		{ TEXT("Bull"),             TEXT("蛮牛"),     2, 3, 2, 0, false, false, ETLWCardTrigger::None, 0, TEXT("") },
 		{ TEXT("Hook"),             TEXT("挂钩"),     2, 2, 1, 0, true,  false, ETLWCardTrigger::None, 0, TEXT("冲锋") },
 		{ TEXT("IronLedger"),       TEXT("铁账"),     2, 1, 5, 0, false, false, ETLWCardTrigger::None, 0, TEXT("") },
 		{ TEXT("Tapper"),           TEXT("抽头"),     3, 2, 6, 0, false, false, ETLWCardTrigger::None, 0, TEXT("") },
@@ -368,10 +368,11 @@ bool FTLWEditorSeedTables::RunTest(const FString& Parameters)
 	// —— 初始牌与初始牌组：由这张表决定，代码不再铺满 ——
 	// 初始牌组 = 8 张削弱过的随从 + 磨刀 / 铁壁（共 10 张）
 	// 试金石 = 初始牌（不进奖励池）但不进初始牌组，所以游戏里见不到它
+	// 初始牌组（10 张）= 6 张随从 + 4 张法术：
+	// 法术里有 2 张伤害牌（陷阱 3 伤 / 火油 4 伤），用来解掉屠夫的蛮牛这类高攻怪
 	const TSet<FString> StarterDeckIds = {
-		TEXT("Drunk"), TEXT("Hound"), TEXT("Thug"), TEXT("QuickBlade"),
-		TEXT("Veteran"), TEXT("Statue"), TEXT("Blacksmith"), TEXT("Gambler"),
-		TEXT("Whetstone"), TEXT("IronWall")
+		TEXT("Drunk"), TEXT("Hound"), TEXT("Thug"), TEXT("QuickBlade"), TEXT("Veteran"), TEXT("Statue"),
+		TEXT("Whetstone"), TEXT("IronWall"), TEXT("Trap"), TEXT("FireOil")
 	};
 
 	int32 DeckCardCount = 0;

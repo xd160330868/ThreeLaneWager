@@ -8,12 +8,13 @@ namespace TLW
 
 	FText FPickaxeRule::GetRulesText() const
 	{
-		return NSLOCTEXT("ThreeLaneWager", "PickaxeRule", "镐头：每第 2 个对手回合结束，摧毁你最强者（攻击+生命最高，并列取最左）。");
+		return NSLOCTEXT("ThreeLaneWager", "PickaxeRule", "镐头：每第 3 个对手回合结束，摧毁你最强者（攻击+生命最高，并列取最左）。");
 	}
 
 	void FPickaxeRule::OnOpponentTurnEnd(FCombatState& State, int32 OpponentTurnCount)
 	{
-		if (OpponentTurnCount <= 0 || (OpponentTurnCount % 2) != 0)
+		// 每第 3 个对手回合才触发：原来第 2 回合就白嫖一张牌，玩家没有翻盘窗口
+		if (OpponentTurnCount <= 0 || (OpponentTurnCount % 3) != 0)
 		{
 			return;
 		}
