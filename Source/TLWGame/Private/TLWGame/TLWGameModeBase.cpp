@@ -15,7 +15,9 @@
 #include "TLWGame/TLWPileScreenWidget.h"
 #include "TLWGame/TLWHandWidget.h"
 #include "TLWGame/TLWUiTargeting.h"
+#include "Framework/Application/SlateApplication.h"
 #include "GameFramework/GameUserSettings.h"
+#include "Widgets/SWindow.h"
 #include "HAL/IConsoleManager.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "TLW_SLCodec.h"
@@ -50,17 +52,23 @@ void ATLWGameModeBase::BeginPlay()
 	Super::BeginPlay();
 
 #if !WITH_EDITOR
-	// 打包后的默认窗口化：1600x900、可拖动。编辑器/PIE 下不动，免得干扰调试布局。
+	// 打包版固定窗口化：直接改 Slate 顶层窗口（GameUserSettings 的 ApplyResolutionSettings
+	// 在 Shipping 里不一定能改掉已经建好的全屏窗口，这里双管齐下）
+	if (FSlateApplication::IsInitialized())
+	{
+		if (TSharedPtr<SWindow> GameWindow = FSlateApplication::Get().GetActiveTopLevelWindow())
+		{
+			GameWindow->SetWindowMode(EWindowMode::Windowed);
+			GameWindow->Resize(FVector2D(1600.0, 900.0));
+		}
+	}
+
 	if (UGameUserSettings* Settings = UGameUserSettings::GetGameUserSettings())
 	{
-		if (Settings->GetFullscreenMode() != EWindowMode::Windowed
-			|| Settings->GetScreenResolution() != FIntPoint(1600, 900))
-		{
-			Settings->SetScreenResolution(FIntPoint(1600, 900));
-			Settings->SetFullscreenMode(EWindowMode::Windowed);
-			Settings->ApplyResolutionSettings(false);
-			Settings->SaveSettings();
-		}
+		Settings->SetScreenResolution(FIntPoint(1600, 900));
+		Settings->SetFullscreenMode(EWindowMode::Windowed);
+		Settings->ApplySettings(false);
+		Settings->SaveSettings();
 	}
 #endif
 
