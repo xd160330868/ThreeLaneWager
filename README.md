@@ -19,7 +19,10 @@
 
 ## 下载
 
-**[下载 ThreeLaneWager（Windows x64）](https://www.swisstransfer.com/dlt/01a25b66-11a8-7dba-b099-501023754c32)**
+两个下载源内容相同，都是 Windows x64 包，任选其一：
+
+- **[Google Drive](https://drive.google.com/drive/folders/12U1hCmuteoglTc5CAKQ537nQXDFf74xi?usp=drive_link)**（长期可用，推荐）
+- **[SwissTransfer](https://www.swisstransfer.com/dlt/01a25b66-11a8-7dba-b099-501023754c32)**（临时链接，过期后用上面的 Drive）
 
 下载后解压，双击 ThreeLaneWager.exe 即可开玩，无需安装其它运行库。
 
