@@ -99,7 +99,7 @@ bool FTLWSpec_22_Seeding::RunTest(const FString& Parameters)
 		OverrideDeck.Add(OnlyCard);
 
 		FSession Session;
-		TestTrue(TEXT("用指定牌组开局成功"), Session.StartNewRunWithDeck(Library, 999, OverrideDeck));
+		TestTrue(TEXT("用指定牌组开局成功"), Session.StartNewRun(Library, 999, OverrideDeck));
 
 		const TArray<FName>* RunDeck = Session.GetRunDeck();
 		if (TestNotNull(TEXT("拿得到牌组"), RunDeck))

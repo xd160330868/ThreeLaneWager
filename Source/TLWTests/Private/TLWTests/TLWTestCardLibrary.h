@@ -22,6 +22,6 @@ namespace TLW
 			virtual void GetRewardPool(TArray<FName>& OutCardIds) const override;
 			virtual void GetOpponentOrder(TArray<FName>& OutProfileIds) const override;
 			virtual void GetStarterDeck(TArray<FName>& OutCardIds) const override;
-		};
+			};
 	}
 }

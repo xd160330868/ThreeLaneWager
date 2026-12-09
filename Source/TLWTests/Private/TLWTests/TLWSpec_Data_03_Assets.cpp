@@ -3,6 +3,7 @@
 #include "Engine/DataTable.h"
 
 #include "TLWData/TLWCardLibraryDataTable.h"
+#include "TLWData/TLWStarterDeckData.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -115,17 +116,20 @@ bool FTLWSpec_Data_Assets::RunTest(const FString& Parameters)
 	TestTrue(TEXT("奖励池至少 6 张"), Pool.Num() >= 6);
 
 	TArray<FName> StarterCards;
-	Library.GetStarterDeck(StarterCards);
-	int32 Overlap = 0;
-	for (const FName& CardId : Pool)
+	// 开局牌组来自 DA_StarterDeck（卡表不再提供），这里直接读资产验证
+	const UTLWStarterDeckData* DeckAsset = LoadObject<UTLWStarterDeckData>(nullptr, TEXT("/Game/Data/DA_StarterDeck.DA_StarterDeck"));
+	if (TestNotNull(TEXT("DA_StarterDeck 存在"), DeckAsset))
 	{
-		Overlap += StarterCards.Contains(CardId) ? 1 : 0;
-	}
-	TestEqual(TEXT("初始牌不会出现在奖励池里"), Overlap, 0);
+		TestEqual(TEXT("初始牌组 10 张"), DeckAsset->CardIds.Num(), TLW::Rules::StarterDeckSize);
 
-	TArray<FName> Starter;
-	Library.GetStarterDeck(Starter);
-	TestEqual(TEXT("起始牌组张数 = Rules::StarterDeckSize（GameMode 建局就用它）"), Starter.Num(), TLW::Rules::StarterDeckSize);
+		// 初始牌不该出现在奖励池里
+		int32 Overlap = 0;
+		for (const FName& CardId : DeckAsset->CardIds)
+		{
+			Overlap += Pool.Contains(CardId) ? 1 : 0;
+		}
+		TestEqual(TEXT("初始牌不会出现在奖励池里"), Overlap, 0);
+	}
 
 	return true;
 }

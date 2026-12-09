@@ -2,6 +2,7 @@
 
 #include "Engine/DataTable.h"
 #include "TLWContent/TLWRunState.h"
+#include "TLWData/TLWStarterDeckData.h"
 #include "TLWCore/TLWCardInstance.h"
 #include "TLWCore/TLWCombatState.h"
 #include "TLWGame/TLWActionButtonWidget.h"
@@ -1663,17 +1664,26 @@ bool ATLWGameModeBase::StartNewRun(int32 Seed)
 	{
 		return false;
 	}
-	// 蓝图里填了覆盖牌组就直接用它（测试各种开局用）；留空走数据表
-	bool bOk = false;
-	if (StarterDeckOverride.Num() > 0)
+	// 牌组来源：蓝图覆盖列表 > /Game/Data/DA_StarterDeck
+	TArray<FName> Deck = StarterDeckOverride;
+	if (Deck.Num() == 0)
 	{
-		UE_LOG(LogTemp, Display, TEXT("TLW 开局：使用蓝图覆盖牌组（%d 张）"), StarterDeckOverride.Num());
-		bOk = Session.StartNewRunWithDeck(Library, Seed, StarterDeckOverride, StatsFactory.Get());
+		if (const UTLWStarterDeckData* DeckAsset = LoadObject<UTLWStarterDeckData>(nullptr, TEXT("/Game/Data/DA_StarterDeck.DA_StarterDeck")))
+		{
+			Deck = DeckAsset->CardIds;
+		}
 	}
-	else
+
+	if (Deck.Num() == 0)
 	{
-		bOk = Session.StartNewRun(Library, Seed, StatsFactory.Get());
+		UE_LOG(LogTemp, Error, TEXT("TLW 开局：没有初始牌组（蓝图覆盖为空且 /Game/Data/DA_StarterDeck 不存在）"));
+		return false;
 	}
+
+	UE_LOG(LogTemp, Display, TEXT("TLW 开局：牌组 %d 张（%s）"), Deck.Num(),
+		StarterDeckOverride.Num() > 0 ? TEXT("蓝图覆盖") : TEXT("DA_StarterDeck"));
+
+	const bool bOk = Session.StartNewRun(Library, Seed, Deck, StatsFactory.Get());
 	RefreshUI();
 	if (bOk)
 	{

@@ -18,29 +18,11 @@ namespace TLW
 
 	FSession::~FSession() = default;
 
-	bool FSession::StartNewRun(const FCardLibrary& InLibrary, int32 InSeed, IMatchValueFactory* InStatsFactory)
-	{
-		Library = &InLibrary;
-		Seed = InSeed;
-		StatsFactory = InStatsFactory;
-
-		TArray<FName> StarterDeck;
-		InLibrary.GetStarterDeck(StarterDeck);
-		if (StarterDeck.Num() == 0)
-		{
-			return false;
-		}
-
-		RunState = MakeUnique<FRunState>();
-		RunState->StartNewRun(InSeed, StarterDeck);
-		return StartCurrentMatch();
-	}
-
-	bool FSession::StartNewRunWithDeck(const FCardLibrary& InLibrary, int32 InSeed, const TArray<FName>& InDeck, IMatchValueFactory* InStatsFactory)
+	bool FSession::StartNewRun(const FCardLibrary& InLibrary, int32 InSeed, const TArray<FName>& InDeck, IMatchValueFactory* InStatsFactory)
 	{
 		if (InDeck.Num() == 0)
 		{
-			return StartNewRun(InLibrary, InSeed, InStatsFactory);
+			return false;
 		}
 
 		Library = &InLibrary;
@@ -50,6 +32,16 @@ namespace TLW
 		RunState = MakeUnique<FRunState>();
 		RunState->StartNewRun(InSeed, InDeck);
 		return StartCurrentMatch();
+	}
+	bool FSession::StartNewRun(const FCardLibrary& InLibrary, int32 InSeed, IMatchValueFactory* InStatsFactory)
+	{
+		TArray<FName> LibraryDeck;
+		InLibrary.GetStarterDeck(LibraryDeck);
+		if (LibraryDeck.Num() == 0)
+		{
+			return false;
+		}
+		return StartNewRun(InLibrary, InSeed, LibraryDeck, InStatsFactory);
 	}
 
 	bool FSession::RestoreFromSaveData(const FCardLibrary& InLibrary, const FRunSaveData& Data, IMatchValueFactory* InStatsFactory)

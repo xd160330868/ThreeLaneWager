@@ -6,6 +6,7 @@
 #include "Engine/DataTable.h"
 #include "GameplayTagContainer.h"
 #include "HAL/FileManager.h"
+#include "TLWData/TLWStarterDeckData.h"
 #include "TLWCore/TLWRulesConstants.h"
 #include "TLWData/TLWCardTableRow.h"
 #include "TLWData/TLWOpponentTableRow.h"
@@ -76,7 +77,7 @@ namespace
 		{ TEXT("Chip"),             TEXT("筹码"),     1, 1, 3, 1, false, false, ETLWCardTrigger::None, 0, TEXT("护盾 1") },
 	};
 
-	// —— 战后奖励可获得的卡（bStarter = false）：数值/费用比略强于初始牌，让「拿奖励」更值 ——
+	// —— 战后奖励可获得的卡：数值/费用比略强于初始牌，让「拿奖励」更值 ——
 	const FMinionSeed GRewardMinionSeeds[] =
 	{
 		{ TEXT("Bruiser"),  TEXT("悍匪"),  3, 4, 4, 0, false, false, ETLWCardTrigger::None, 0, TEXT("") },
@@ -197,7 +198,7 @@ bool FTLWEditorSeedTables::RunTest(const FString& Parameters)
 		Row.CardId = Seed.Id;
 		Row.DisplayName = Seed.DisplayName;
 		Row.Category = ETLWCardCategory::Minion;
-		Row.bStarter = Seed.bStarter;
+		Row.bInReward = !Seed.bStarter;   // 占位，稍后按初始牌组统一重算
 		Row.Cost = Seed.Cost;
 		Row.Minion.Attack = Seed.Attack;
 		Row.Minion.Health = Seed.Health;
@@ -246,7 +247,7 @@ bool FTLWEditorSeedTables::RunTest(const FString& Parameters)
 		Row.CardId = Seed.Id;
 		Row.DisplayName = Seed.DisplayName;
 		Row.Category = ETLWCardCategory::Minion;
-		Row.bStarter = Seed.bStarter;
+		Row.bInReward = !Seed.bStarter;   // 占位，稍后按初始牌组统一重算
 		Row.Cost = Seed.Cost;
 		Row.Minion.Attack = Seed.Attack;
 		Row.Minion.Health = Seed.Health;
@@ -288,7 +289,7 @@ bool FTLWEditorSeedTables::RunTest(const FString& Parameters)
 		Row.CardId = Seed.Id;
 		Row.DisplayName = Seed.DisplayName;
 		Row.Category = ETLWCardCategory::Spell;
-		Row.bStarter = Seed.bStarter;
+		Row.bInReward = !Seed.bStarter;   // 占位，稍后按初始牌组统一重算
 		Row.Cost = Seed.Cost;
 		Row.RulesText = Seed.RulesText;
 		FTLWCardEffect SpellEffect;
@@ -337,7 +338,7 @@ bool FTLWEditorSeedTables::RunTest(const FString& Parameters)
 			NewRow.CardId = ComplexSeed.Id;
 			NewRow.DisplayName = ComplexSeed.DisplayName;
 			NewRow.Category = ETLWCardCategory::Minion;
-			NewRow.bStarter = false;
+			NewRow.bInReward = true;
 			NewRow.Cost = ComplexSeed.Cost;
 			NewRow.Minion.Attack = ComplexSeed.Attack;
 			NewRow.Minion.Health = ComplexSeed.Health;
@@ -394,13 +395,44 @@ bool FTLWEditorSeedTables::RunTest(const FString& Parameters)
 
 		const FString CardId = Row->CardId.ToString().IsEmpty() ? RowName.ToString() : Row->CardId.ToString();
 		const bool bDeckCard = StarterDeckIds.Contains(CardId);
-		Row->bStarter = bDeckCard || CardId == TEXT("DebugPush");
-		Row->bInStarterDeck = bDeckCard;
+		// 初始牌与调试牌不进奖励池，其余都能被奖励抽到
+		Row->bInReward = !(bDeckCard || CardId == TEXT("DebugPush"));
 		DeckCardCount += bDeckCard ? 1 : 0;
 	}
 	AddInfo(FString::Printf(TEXT("初始牌组：%d 张"), DeckCardCount));
 	TestEqual(TEXT("初始牌组正好 10 张"), DeckCardCount, TLW::Rules::StarterDeckSize);
 
+	// —— 初始牌组数据资产：/Game/Data/DA_StarterDeck（GameMode 默认读它）——
+	{
+		const TCHAR* DeckPackageName = TEXT("/Game/Data/DA_StarterDeck");
+		UTLWStarterDeckData* DeckAsset = LoadObject<UTLWStarterDeckData>(nullptr, TEXT("/Game/Data/DA_StarterDeck.DA_StarterDeck"));
+		if (DeckAsset == nullptr)
+		{
+			UPackage* NewDeckPackage = CreatePackage(DeckPackageName);
+			DeckAsset = NewObject<UTLWStarterDeckData>(NewDeckPackage, TEXT("DA_StarterDeck"), RF_Public | RF_Standalone);
+		}
+		if (TestNotNull(TEXT("DA_StarterDeck 就绪"), DeckAsset))
+		{
+			DeckAsset->CardIds.Reset();
+			const TArray<FString> OrderedDeck = {
+				TEXT("Drunk"), TEXT("Hound"), TEXT("Thug"), TEXT("QuickBlade"), TEXT("Veteran"), TEXT("Statue"),
+				TEXT("Whetstone"), TEXT("IronWall"), TEXT("Trap"), TEXT("FireOil")
+			};
+			for (const FString& CardId : OrderedDeck)
+			{
+				DeckAsset->CardIds.Add(FName(*CardId));
+			}
+
+			UPackage* DeckPackage = DeckAsset->GetOutermost();
+			DeckPackage->MarkPackageDirty();
+			FSavePackageArgs DeckSaveArgs;
+			DeckSaveArgs.TopLevelFlags = RF_Public | RF_Standalone;
+			DeckSaveArgs.SaveFlags = SAVE_NoError;
+			const FString DeckFileName = FPackageName::LongPackageNameToFilename(DeckPackageName, FPackageName::GetAssetPackageExtension());
+			TestTrue(TEXT("DA_StarterDeck 存盘成功"), UPackage::SavePackage(DeckPackage, DeckAsset, *DeckFileName, DeckSaveArgs));
+			AddInfo(FString::Printf(TEXT("初始牌组资产：%d 张"), DeckAsset->CardIds.Num()));
+		}
+	}
 	// 结构自洽性闸门：随从不能要求玩家选目标、法术必须真有效果
 	FString ValidationError;
 	int32 InvalidRows = 0;
@@ -428,7 +460,7 @@ bool FTLWEditorSeedTables::RunTest(const FString& Parameters)
 		}
 		TotalMinions += Row->IsMinion() ? 1 : 0;
 		TotalSpells += Row->IsSpell() ? 1 : 0;
-		TotalStarters += Row->bStarter ? 1 : 0;
+		TotalStarters += Row->bInReward ? 0 : 1;
 	}
 
 	AddInfo(FString::Printf(TEXT("DT_Cards 现状：%d 行（随从 %d / 法术 %d / 初始牌 %d / 奖励卡 %d），本次新增 随从 %d + 法术 %d"),
@@ -523,7 +555,7 @@ bool FTLWEditorSeedTables::RunTest(const FString& Parameters)
 	OpponentPackage->MarkPackageDirty();
 	TestTrue(TEXT("人格表存盘成功"), SaveTable(OpponentPackage, OpponentTable, OpponentPackageName));
 
-	// 奖励池不再单独建表：DT_Cards 里 bStarter == false 的卡就是奖励池
+	// 奖励池不再单独建表：DT_Cards 里勾了 bInReward 的卡就是奖励池
 
 	TestTrue(TEXT("DT_Cards 已落盘"), IFileManager::Get().FileExists(*PackageFile(CardPackageName)));
 	TestTrue(TEXT("DT_Opponents 已落盘"), IFileManager::Get().FileExists(*PackageFile(OpponentPackageName)));

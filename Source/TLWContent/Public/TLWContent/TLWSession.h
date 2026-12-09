@@ -65,11 +65,14 @@ namespace TLW
 		FSession();
 		~FSession();
 
-		/** 按种子开新一轮：牌组取库里的起始牌组，第 1 场立即开局 */
-		bool StartNewRun(const FCardLibrary& InLibrary, int32 InSeed, class IMatchValueFactory* StatsFactory = nullptr);
+		/**
+		 * 按种子开新一轮：初始牌组由调用方给出（蓝图覆盖列表 / 数据资产），第 1 场立即开局。
+		 * 牌组里可以有重复的卡 Id（例如三张陷阱）。
+		 */
+		bool StartNewRun(const FCardLibrary& InLibrary, int32 InSeed, const TArray<FName>& InDeck, class IMatchValueFactory* StatsFactory = nullptr);
 
-		/** 同上，但用给定牌组（蓝图里手填的测试牌组）；InDeck 为空时退回库里的起始牌组 */
-		bool StartNewRunWithDeck(const FCardLibrary& InLibrary, int32 InSeed, const TArray<FName>& InDeck, class IMatchValueFactory* StatsFactory = nullptr);
+		/** 便捷重载：用库自带的初始牌组（测试库用；数据表实现返回空，所以游戏里要走上面那个） */
+		bool StartNewRun(const FCardLibrary& InLibrary, int32 InSeed, class IMatchValueFactory* StatsFactory = nullptr);
 		/** 开/重开当前场；BattleSeedOverride 非 0 时用它当本场种子（读档走这条） */
 		bool StartCurrentMatch(int32 BattleSeedOverride = 0);
 

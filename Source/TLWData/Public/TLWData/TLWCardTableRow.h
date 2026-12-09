@@ -27,13 +27,9 @@ struct TLWDATA_API FTLWCardTableRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Card")
 	ETLWCardCategory Category = ETLWCardCategory::Minion;
 
-	/** 是否属于初始牌（初始牌不会进战后奖励池） */
+	/** 能不能被战后奖励抽到（初始牌 / 对手专属牌勾掉） */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Card")
-	bool bStarter = false;
-
-	/** 是否真的发到玩家的初始牌组里（试金石这类调试牌 = false） */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Card")
-	bool bInStarterDeck = true;
+	bool bInReward = true;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Card")
 	int32 Cost = 0;

@@ -34,5 +34,6 @@ namespace TLW
 		{
 			OutCardIds = StarterDeck;
 		}
+
 	}
 }

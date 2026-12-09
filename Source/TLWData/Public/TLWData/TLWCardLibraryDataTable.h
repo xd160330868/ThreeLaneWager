@@ -18,7 +18,8 @@ namespace TLW
 
 		/**
 		 * 两个表都可以为空：空表就是「查不到」，不崩。
-		 * 奖励池不再单独建表：卡表里 bStarter == false 的卡就是可被奖励获得的卡。
+		 * 奖励池不再单独建表：卡表里勾了 bInReward 的卡就是可被奖励获得的卡。
+	 * 初始牌组也不从卡表推导（由 GameMode 的显式列表 / 数据资产提供）。
 		 * InOpponentOrder 为空时，按人格行的 MatchOrder 升序生成三场顺序。
 		 */
 		void Initialize(const UDataTable* InCardTable, const UDataTable* InOpponentTable, const TArray<FName>& InOpponentOrder);
@@ -26,8 +27,9 @@ namespace TLW
 		virtual const FCardDefinition* FindCard(FName CardId) const override;
 		virtual bool FindOpponentProfile(FName ProfileId, FOpponentProfile& OutProfile) const override;
 		virtual void GetRewardPool(TArray<FName>& OutCardIds) const override;
-		virtual void GetOpponentOrder(TArray<FName>& OutProfileIds) const override;
+		/** 数据表不再决定开局牌组（由 DA_StarterDeck / 蓝图覆盖提供），这里返回空 */
 		virtual void GetStarterDeck(TArray<FName>& OutCardIds) const override;
+		virtual void GetOpponentOrder(TArray<FName>& OutProfileIds) const override;
 
 		int32 NumCards() const;
 		int32 NumOpponents() const;
@@ -42,6 +44,5 @@ namespace TLW
 		TArray<FName> RewardPoolCardIds;
 		TArray<FName> OpponentOrder;
 		TMap<FName, int32> MatchOrderById;
-		TArray<FName> StarterDeckCardIds;
 	};
 }

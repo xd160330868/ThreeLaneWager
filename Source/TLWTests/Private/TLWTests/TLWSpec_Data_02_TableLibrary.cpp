@@ -27,7 +27,7 @@ bool FTLWSpec_Data_TableLibrary::RunTest(const FString& Parameters)
 	Grunt.Cost = 1;
 	Grunt.Minion.Attack = 2;
 	Grunt.Minion.Health = 3;
-	Grunt.bStarter = true;
+	Grunt.bInReward = false;   // 初始牌不进奖励池
 	CardTable->AddRow(TEXT("Grunt"), Grunt);
 
 	FTLWCardTableRow Charger;
@@ -87,14 +87,16 @@ bool FTLWSpec_Data_TableLibrary::RunTest(const FString& Parameters)
 	}
 	TestTrue(TEXT("查不到就是空指针"), Library.FindCard(TEXT("Missing")) == nullptr);
 
+	// 开局牌组改由 DA_StarterDeck / 蓝图提供，数据表实现返回空
 	TArray<FName> Starter;
 	Library.GetStarterDeck(Starter);
-	// 起始牌组不再循环铺满，而是「每个进了初始牌组的初始牌各一张」→ 这张表里只有 Grunt
-	TestEqual(TEXT("起始牌组 = 合格初始牌的个数"), Starter.Num(), 1);
-	TestTrue(TEXT("起始牌组只收 bStarter 行（Grunt）"), Starter.Num() > 0 && !Starter.ContainsByPredicate([](const FName& Id)
-	{
-		return Id != FName(TEXT("Grunt"));
-	}));
+	TestEqual(TEXT("数据表不再决定开局牌组"), Starter.Num(), 0);
+
+	// 奖励池 = 勾了 bInReward 的行：Grunt 没勾，Charger / Bolt 勾了（默认 true）
+	TArray<FName> RewardPool;
+	Library.GetRewardPool(RewardPool);
+	TestFalse(TEXT("Grunt 不在奖励池"), RewardPool.Contains(FName(TEXT("Grunt"))));
+	TestTrue(TEXT("Charger 在奖励池"), RewardPool.Contains(FName(TEXT("Charger"))));
 
 	FOpponentProfile Profile;
 	TestTrue(TEXT("查到人格"), Library.FindOpponentProfile(TEXT("Butcher"), Profile));
@@ -104,12 +106,10 @@ bool FTLWSpec_Data_TableLibrary::RunTest(const FString& Parameters)
 	Library.GetOpponentOrder(Order);
 	TestEqual(TEXT("没给顺序时按 MatchOrder 推出 1 场"), Order.Num(), 1);
 
-	// 奖励池 = 卡表里非初始牌（不再单独建奖励表）：这里 Charger、Bolt 都不是初始牌
 	TArray<FName> Pool;
 	Library.GetRewardPool(Pool);
-	TestEqual(TEXT("奖励池 = 非初始牌 2 张"), Pool.Num(), 2);
-	TestFalse(TEXT("初始牌不在奖励池里"), Pool.Contains(FName(TEXT("Grunt"))));
-	TestTrue(TEXT("非初始牌在奖励池里"), Pool.Contains(FName(TEXT("Bolt"))));
+	TestEqual(TEXT("奖励池 = 勾了 bInReward 的 2 张"), Pool.Num(), 2);
+	TestTrue(TEXT("Bolt 在奖励池里"), Pool.Contains(FName(TEXT("Bolt"))));
 
 	FCardLibraryDataTable Empty;
 	Empty.Initialize(nullptr, nullptr, TArray<FName>());

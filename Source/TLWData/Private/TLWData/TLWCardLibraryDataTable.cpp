@@ -14,7 +14,6 @@ namespace TLW
 	{
 		Cards.Reset();
 		CardIndexById.Reset();
-		StarterDeckCardIds.Reset();
 		Opponents.Reset();
 		OpponentIndexById.Reset();
 		RewardPoolCardIds.Reset();
@@ -37,18 +36,10 @@ namespace TLW
 					Definition.Id = RowName;   // 行名兜底，保证一定能按 ID 取到
 				}
 
-				if (Row->bStarter)
+				// 奖励池 = 勾了 bInReward 的卡
+				if (Row->bInReward)
 				{
-					// 只有标了「进初始牌组」的初始牌才发到手里（试金石这类调试牌不进）
-					if (Row->bInStarterDeck)
-					{
-						StarterDeckCardIds.Add(Definition.Id);
-					}
-		}
-		else
-		{
-			// 非初始牌 = 可被战后奖励获得的卡（不再单独建奖励表）
-			RewardPoolCardIds.Add(Definition.Id);
+					RewardPoolCardIds.Add(Definition.Id);
 				}
 
 				CardIndexById.Add(Definition.Id, Cards.Add(MoveTemp(Definition)));
@@ -128,19 +119,11 @@ namespace TLW
 		OutProfileIds = OpponentOrder;
 	}
 
+
 	void FCardLibraryDataTable::GetStarterDeck(TArray<FName>& OutCardIds) const
 	{
+		// 开局牌组由 GameMode 决定（蓝图覆盖列表 / DA_StarterDeck），卡表不再提供
 		OutCardIds.Reset();
-		if (StarterDeckCardIds.Num() == 0)
-		{
-			return;
-		}
-
-		// 每个「进初始牌组」的初始牌各一张（顺序按卡表行序）；数量由数据决定，别再代码里铺满
-		for (const FName& CardId : StarterDeckCardIds)
-		{
-			OutCardIds.Add(CardId);
-		}
 	}
 
 	int32 FCardLibraryDataTable::NumCards() const { return Cards.Num(); }
