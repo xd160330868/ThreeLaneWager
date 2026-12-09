@@ -10,6 +10,7 @@ public class ThreeLaneWagerTarget : TargetRules
 		Type = TargetType.Game;
 		DefaultBuildSettings = BuildSettingsVersion.V7;
 		IncludeOrderVersion = EngineIncludeOrderVersion.Unreal5_8;
-		ExtraModuleNames.AddRange(new string[] { "TLWGame", "TLWCore", "TLWRules", "TLWContent", "TLWData", "TLWAbilities", "TLWTests" });
+		// 自动化测试只在编辑器里跑，不进游戏包
+		ExtraModuleNames.AddRange(new string[] { "TLWGame", "TLWCore", "TLWRules", "TLWContent", "TLWData", "TLWAbilities" });
 	}
 }

@@ -31,7 +31,7 @@
 		},
 		{
 			"Name": "TLWTests",
-			"Type": "Runtime",
+			"Type": "Developer",
 			"LoadingPhase": "Default"
 		},
 		{
@@ -58,11 +58,13 @@
 	"Plugins": [
 		{
 			"Name": "ModelContextProtocol",
-			"Enabled": true
+			"Enabled": true,
+			"TargetAllowList": [ "Editor" ]
 		},
 		{
 			"Name": "AllToolsets",
-			"Enabled": true
+			"Enabled": true,
+			"TargetAllowList": [ "Editor" ]
 		}
 	]
 }
