@@ -29,6 +29,38 @@ namespace TLW
 		Ar << PlayerDeck;
 		Ar << TakenRewards;
 
+		int32 PendingCount = PendingRewardKinds.Num();
+		Ar << PendingCount;
+		if (Ar.IsLoading())
+		{
+			PendingRewardKinds.SetNum(PendingCount);
+		}
+		for (int32 Index = 0; Index < PendingCount; ++Index)
+		{
+			uint8 Kind = PendingRewardKinds.IsValidIndex(Index) ? PendingRewardKinds[Index] : 0;
+			Ar << Kind;
+			if (Ar.IsLoading() && PendingRewardKinds.IsValidIndex(Index))
+			{
+				PendingRewardKinds[Index] = Kind;
+			}
+		}
+
+		int32 UsedCount = PendingRewardUsed.Num();
+		Ar << UsedCount;
+		if (Ar.IsLoading())
+		{
+			PendingRewardUsed.SetNum(UsedCount);
+		}
+		for (int32 Index = 0; Index < UsedCount; ++Index)
+		{
+			uint8 Used = (PendingRewardUsed.IsValidIndex(Index) && PendingRewardUsed[Index]) ? 1 : 0;
+			Ar << Used;
+			if (Ar.IsLoading() && PendingRewardUsed.IsValidIndex(Index))
+			{
+				PendingRewardUsed[Index] = Used != 0;
+			}
+		}
+
 		Ar << AddRewardsRemaining;
 		Ar << RemoveRewardsRemaining;
 		Ar << AddRewardOffers;

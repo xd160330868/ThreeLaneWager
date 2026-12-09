@@ -29,7 +29,7 @@ namespace TLW
 			}
 
 			// 非冲锋牌进场当回合不能攻击（第 4 节：冲锋）
-			if (Attacker->bSummoningSick)
+			if (!Attacker->CanAttackNow())
 			{
 				continue;
 			}
@@ -40,7 +40,9 @@ namespace TLW
 			Step.AttackerCardId = Attacker->Definition.Id;
 			Step.AttackerSide = AttackerSide;
 			Step.Damage = Attacker->GetAttack();
-			Attacker->bHasAttackedThisTurn = true;
+			++Attacker->AttacksUsedThisTurn;
+			Attacker->bHasAttackedThisTurn = (Attacker->AttacksUsedThisTurn >= Attacker->AttacksPerTurn);
+			Step.AttackerAttacksRemainingAfter = FMath::Max(0, Attacker->AttacksPerTurn - Attacker->AttacksUsedThisTurn);
 
 			int32 ScalePushAmount = 0;
 			FCardInstance* Defender = Board.GetCard(DefenderSide, Step.Lane);

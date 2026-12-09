@@ -1,0 +1,82 @@
+#include "CoreMinimal.h"
+#include "Misc/AutomationTest.h"
+
+#include "TLWCore/TLWCardInstance.h"
+#include "TLWCore/TLWCombatState.h"
+#include "TLWCore/TLWRulesConstants.h"
+#include "TLWRules/TLWEffectResolver.h"
+#include "TLWRules/TLWTurnEngine.h"
+#include "TLWTestFixtures.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+/**
+ * 复杂机制卡：效果全部来自表格配置（可多条、各带触发时机）。
+ * 示例卡「指挥家」：入场推秤 -2；己方回合结束让己方所有随从获得冲锋。
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FTLWSpec_20_ComplexCardEffects, "ThreeLaneWager.Day4.20_ComplexCardEffects", EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FTLWSpec_20_ComplexCardEffects::RunTest(const FString& Parameters)
+{
+	using namespace TLW;
+
+	// —— 1. 入场推秤 -2：负值表示推向对面 ——
+	{
+		FCombatState State;
+		State.SetPhase(EMatchPhase::MainPhase);
+
+		FCardDefinition Conductor;
+		Conductor.Id = TEXT("Conductor");
+		Conductor.Type = ECardType::Minion;
+		Conductor.Attack = 3;
+		Conductor.Health = 4;
+
+		FCardEffect PushBack;
+		PushBack.Kind = EEffectKind::PushScale;
+		PushBack.Magnitude = -2;
+		PushBack.TargetKind = ETargetKind::None;
+		PushBack.Trigger = ETriggerKind::None;
+		Conductor.ExtraEffects.Add(PushBack);
+
+		TestEqual(TEXT("开局秤为 0"), State.GetScale().GetValue(), 0);
+		TestTrue(TEXT("入场效果解析成功"),
+			FEffectResolver::ResolveCardEffect(State, EFaction::Player, Conductor, ELane::Left));
+		TestEqual(TEXT("推秤 -2：秤变成 -2（推向对面）"), State.GetScale().GetValue(), -2);
+	}
+
+	// —— 2. 回合结束：己方所有随从获得冲锋 ——
+	{
+		FCombatState State;
+		State.SetPhase(EMatchPhase::MainPhase);
+		State.SetSideToAct(EFaction::Player);
+
+		// 指挥家自己在左路（效果来源）
+		Test::PlaceCard(State, EFaction::Player, ELane::Left, Test::MakeCard(TEXT("Conductor"), 3, 3, 4));
+		FCardInstance* Source = State.GetBoard().GetCard(EFaction::Player, ELane::Left);
+		if (TestNotNull(TEXT("指挥家在场上"), Source))
+		{
+			FCardEffect GrantCharge;
+			GrantCharge.Kind = EEffectKind::GrantCharge;
+			GrantCharge.TargetKind = ETargetKind::AllFriendlyMinions;
+			GrantCharge.Trigger = ETriggerKind::OwnerTurnEnd;
+			Source->Definition.ExtraEffects.Add(GrantCharge);
+		}
+
+		// 中路放一张「召唤失调」的随从：回合结束后应获得冲锋
+		Test::PlaceCard(State, EFaction::Player, ELane::Middle, Test::MakeCard(TEXT("Sick"), 2, 2, 2));
+		FCardInstance* Ally = State.GetBoard().GetCard(EFaction::Player, ELane::Middle);
+		if (TestNotNull(TEXT("被赋冲锋的随从在场上"), Ally))
+		{
+			Ally->bSummoningSick = true;
+
+			FTurnEngine Engine(State, nullptr);
+			Engine.EndTurn(EFaction::Player);
+
+			TestFalse(TEXT("回合结束效果：己方随从获得冲锋（可攻击）"), Ally->bSummoningSick);
+		}
+	}
+
+	return true;
+}
+
+#endif // WITH_DEV_AUTOMATION_TESTS

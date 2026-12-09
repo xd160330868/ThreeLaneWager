@@ -46,7 +46,7 @@ public:
 	void SetResources(int32 OpponentDeckCount, int32 Lamps, int32 Energy, int32 MaxEnergy, int32 DrawCount, int32 DiscardCount);
 
 	/** 场上一个卡位：bEmpty 时显示空态（EFaction/ELane 是纯 C++ 枚举，只能 C++ 调） */
-	void SetBoardCard(TLW::EFaction Side, TLW::ELane Lane, bool bEmpty, const FText& Name, int32 Cost, int32 Attack, int32 Health, int32 Shield, const FText& Description, bool bIsMinion = true);
+	void SetBoardCard(TLW::EFaction Side, TLW::ELane Lane, bool bEmpty, const FText& Name, int32 Cost, int32 Attack, int32 Health, int32 Shield, const FText& Description, bool bIsMinion = true, int32 RemainingAttacks = 0, int32 MaxAttacks = 1);
 
 	/** 过渡用：旧固定 5 格手牌（HandWidget 就位后不再使用） */
 	void SetHandCard(int32 Index, bool bOccupied, const FText& Name, int32 Cost, int32 Attack, int32 Health, int32 Shield, const FText& Description, bool bIsMinion = true);
@@ -152,6 +152,8 @@ private:
 		TurnSwitch,
 	};
 
+
+
 	struct FSeqEvent
 	{
 		ESeqEventKind Kind = ESeqEventKind::TurnSwitch;
@@ -169,6 +171,12 @@ private:
 
 		/** 推秤之后的真实读数 */
 		int32 ScaleValueAfter = 0;
+
+		/** 这一击之后攻方还剩几次攻击（立刻刷新 ●） */
+		int32 AttackerDotsAfter = 0;
+
+		/** 回到玩家回合时，三格各显示几个 ●（-1 表示这次事件不改） */
+		TArray<int32> PlayerDotsAfter;
 
 		// 对手出牌：召唤牌摆在场上需要的样子
 		bool bIsMinion = false;

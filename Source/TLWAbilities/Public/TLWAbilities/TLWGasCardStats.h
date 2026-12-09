@@ -25,6 +25,8 @@ namespace TLW
 		virtual FDamageOutcome ApplyDamage(int32 Amount) override;
 		virtual void AddAttack(int32 Amount) override;
 		virtual void AddShield(int32 Amount) override;
+		virtual void AddHealth(int32 Amount) override;
+		virtual void Heal(int32 Amount) override;
 
 		bool IsValidStats() const;
 

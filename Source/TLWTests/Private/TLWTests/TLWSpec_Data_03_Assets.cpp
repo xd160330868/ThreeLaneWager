@@ -18,19 +18,17 @@ bool FTLWSpec_Data_Assets::RunTest(const FString& Parameters)
 
 	UDataTable* Cards = LoadObject<UDataTable>(nullptr, TEXT("/Game/Data/DT_Cards.DT_Cards"));
 	UDataTable* Opponents = LoadObject<UDataTable>(nullptr, TEXT("/Game/Data/DT_Opponents.DT_Opponents"));
-	UDataTable* Rewards = LoadObject<UDataTable>(nullptr, TEXT("/Game/Data/DT_Rewards.DT_Rewards"));
-	if (!TestNotNull(TEXT("DT_Cards 存在"), Cards) || !TestNotNull(TEXT("DT_Opponents 存在"), Opponents) || !TestNotNull(TEXT("DT_Rewards 存在"), Rewards))
+	if (!TestNotNull(TEXT("DT_Cards 存在"), Cards) || !TestNotNull(TEXT("DT_Opponents 存在"), Opponents))
 	{
 		return false;
 	}
 
-	TestEqual(TEXT("卡表 27 行（12 起始 + 6 奖励 + 9 对手牌）"), Cards->GetRowNames().Num(), 27);
+	TestTrue(TEXT("卡表有内容（>= 27 行）"), Cards->GetRowNames().Num() >= 27);
 	TestEqual(TEXT("人格表 3 行"), Opponents->GetRowNames().Num(), 3);
-	TestEqual(TEXT("奖励表 6 行"), Rewards->GetRowNames().Num(), 6);
 
 	FCardLibraryDataTable Library;
-	Library.Initialize(Cards, Opponents, Rewards, TArray<FName>());
-	TestEqual(TEXT("库装载 27 张卡"), Library.NumCards(), 27);
+	Library.Initialize(Cards, Opponents, TArray<FName>());
+	TestEqual(TEXT("库装载张数与表行数一致"), Library.NumCards(), Cards->GetRowNames().Num());
 	TestEqual(TEXT("库装载 3 个人格"), Library.NumOpponents(), 3);
 
 	const FCardDefinition* Statue = Library.FindCard(TEXT("Statue"));
@@ -38,7 +36,7 @@ bool FTLWSpec_Data_Assets::RunTest(const FString& Parameters)
 	{
 		TestEqual(TEXT("石像 3 费"), Statue->Cost, 3);
 		TestEqual(TEXT("石像 1 攻"), Statue->Attack, 1);
-		TestEqual(TEXT("石像 6 血"), Statue->Health, 6);
+		TestEqual(TEXT("石像 5 血（起始牌基线已压低）"), Statue->Health, 5);
 		TestEqual(TEXT("石像护盾 2"), Statue->Shield, 2);
 	}
 
@@ -84,9 +82,19 @@ bool FTLWSpec_Data_Assets::RunTest(const FString& Parameters)
 		TestTrue(TEXT("第 3 场庄家"), Order[2] == TEXT("Dealer"));
 	}
 
+	// 奖励池 = 卡表里 bStarter == false 的卡（不再有独立奖励表）
 	TArray<FName> Pool;
 	Library.GetRewardPool(Pool);
-	TestEqual(TEXT("奖励池 6 张"), Pool.Num(), 6);
+	TestTrue(TEXT("奖励池至少 6 张"), Pool.Num() >= 6);
+
+	TArray<FName> StarterCards;
+	Library.GetStarterDeck(StarterCards);
+	int32 Overlap = 0;
+	for (const FName& CardId : Pool)
+	{
+		Overlap += StarterCards.Contains(CardId) ? 1 : 0;
+	}
+	TestEqual(TEXT("初始牌不会出现在奖励池里"), Overlap, 0);
 
 	TArray<FName> Starter;
 	Library.GetStarterDeck(Starter);

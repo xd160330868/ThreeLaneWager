@@ -52,7 +52,11 @@ namespace TLW
 		BuffAttack,        // 磨刀 / 军旗：永久攻击 +N
 		GrantShield,       // 铁壁：护盾 +N
 		DamageEnemyMinion, // 陷阱 / 火油：对敌方一张牌造成 N 伤害
-		DrawCards          // 赌一把：抽 N 张
+		DrawCards,         // 赌一把：抽 N 张
+		BuffHealth,        // 护心甲：永久生命 +N（同时提升生命上限）
+		Heal,              // 医疗：把生命恢复到不超过上限（N 为上限增量）
+		PushScale,         // 推秤 N：正数推向自己一侧，负数推向对面
+		GrantCharge        // 让目标获得冲锋（清掉召唤失调）
 	};
 
 	/**
@@ -62,7 +66,8 @@ namespace TLW
 	enum class ETriggerKind : uint8
 	{
 		None,
-		OwnerTurnStart   // 己方回合开始时触发（赌棍：攻击 +N，永久）
+		OwnerTurnStart,  // 己方回合开始时触发（赌棍：攻击 +N，永久）
+		OwnerTurnEnd     // 己方回合结束时触发（例如：让己方所有随从获得冲锋）
 	};
 
 	/**

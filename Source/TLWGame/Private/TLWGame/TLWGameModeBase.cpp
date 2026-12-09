@@ -21,8 +21,7 @@ namespace
 {
 	const TCHAR* CardsPath = TEXT("/Game/Data/DT_Cards.DT_Cards");
 	const TCHAR* OpponentsPath = TEXT("/Game/Data/DT_Opponents.DT_Opponents");
-	const TCHAR* RewardsPath = TEXT("/Game/Data/DT_Rewards.DT_Rewards");
-
+	
 	FText CardLine(const TLW::FCardInstance& Card)
 	{
 		return FText::FromString(FString::Printf(TEXT("%s  %d/%d/%d"),
@@ -136,10 +135,8 @@ void ATLWGameModeBase::ShowRewardScreen()
 	}
 
 	ActiveRewardScreen = Screen;
-	Screen->OnOpenCards.RemoveDynamic(this, &ATLWGameModeBase::HandleRewardOpenCards);
-	Screen->OnOpenCards.AddDynamic(this, &ATLWGameModeBase::HandleRewardOpenCards);
-	Screen->OnOpenRemove.RemoveDynamic(this, &ATLWGameModeBase::HandleRewardOpenRemove);
-	Screen->OnOpenRemove.AddDynamic(this, &ATLWGameModeBase::HandleRewardOpenRemove);
+	Screen->OnItemChosen.RemoveDynamic(this, &ATLWGameModeBase::HandleRewardItemChosen);
+	Screen->OnItemChosen.AddDynamic(this, &ATLWGameModeBase::HandleRewardItemChosen);
 	Screen->OnContinueRequested.RemoveDynamic(this, &ATLWGameModeBase::HandleRewardContinue);
 	Screen->OnContinueRequested.AddDynamic(this, &ATLWGameModeBase::HandleRewardContinue);
 
@@ -170,11 +167,17 @@ void ATLWGameModeBase::RefreshRewardScreen()
 
 	FTLWRewardView View;
 	View.Title = FText::FromString(TEXT("战后奖励"));
-	View.AddRemaining = Session.GetAddRewardsRemaining();
-	View.RemoveRemaining = Session.GetRemoveRewardsRemaining();
-	for (int32 OfferIndex = 0; OfferIndex < TLW::FRunState::AddRewardCount; ++OfferIndex)
+
+	// 按钮数量与种类来自对手数据的奖励配置；文字不带序号（同类多个按钮同名即可）
+	for (int32 ItemIndex = 0; ItemIndex < Session.GetPendingRewardCount(); ++ItemIndex)
 	{
-		View.OfferUsed.Add(Session.IsAddRewardUsed(OfferIndex));
+		FTLWRewardItem Item;
+		Item.ItemIndex = ItemIndex;
+		Item.bUsed = Session.IsPendingRewardUsed(ItemIndex);
+		Item.Label = FText::FromString(Session.GetPendingRewardKind(ItemIndex) == TLW::ERewardKind::AddCard
+			? TEXT("卡牌奖励")
+			: TEXT("删除一张牌"));
+		View.Items.Add(Item);
 	}
 
 	Screen->ShowReward(View);
@@ -200,6 +203,23 @@ FTLWPileCardView ATLWGameModeBase::MakeRewardCardView(FName CardId) const
 		}
 	}
 	return CardView;
+}
+
+void ATLWGameModeBase::HandleRewardItemChosen(int32 ItemIndex)
+{
+	if (Session.IsPendingRewardUsed(ItemIndex))
+	{
+		return;
+	}
+
+	if (Session.GetPendingRewardKind(ItemIndex) == TLW::ERewardKind::AddCard)
+	{
+		HandleRewardOpenCards(Session.GetAddOfferIndexForItem(ItemIndex));
+	}
+	else
+	{
+		HandleRewardOpenRemove();
+	}
 }
 
 void ATLWGameModeBase::HandleRewardOpenCards(int32 OfferIndex)
@@ -530,15 +550,14 @@ bool ATLWGameModeBase::EnsureLibraryLoaded()
 {
 	UDataTable* Cards = LoadObject<UDataTable>(nullptr, CardsPath);
 	UDataTable* Opponents = LoadObject<UDataTable>(nullptr, OpponentsPath);
-	UDataTable* Rewards = LoadObject<UDataTable>(nullptr, RewardsPath);
 
-	if (Cards == nullptr || Opponents == nullptr || Rewards == nullptr)
+	if (Cards == nullptr || Opponents == nullptr)
 	{
-		UE_LOG(LogTemp, Error, TEXT("TLW：/Game/Data 的三张数据表缺失（DT_Cards / DT_Opponents / DT_Rewards）"));
+		UE_LOG(LogTemp, Error, TEXT("TLW：/Game/Data 的数据表缺失（DT_Cards / DT_Opponents）"));
 		return false;
 	}
 
-	Library.Initialize(Cards, Opponents, Rewards, TArray<FName>());
+	Library.Initialize(Cards, Opponents, TArray<FName>());
 
 	if (StatsFactory.IsValid() == false && GetWorld() != nullptr)
 	{
@@ -687,9 +706,30 @@ void ATLWGameModeBase::RefreshUI()
 			const TLW::FCardInstance* Card = State.GetBoard().GetCard(Side, Lane);
 			if (Card != nullptr && Card->IsAlive())
 			{
+				// ● 的含义按视角分开：
+				// - 玩家随从：本回合还能攻击几次（受召唤失调与已用次数影响）
+				// - 对手随从：你结束回合后它会不会攻击（对手回合开始会重置已用次数，
+				//   所以不能用 AttacksUsedThisTurn 判定，否则上个对手回合打过的牌会显示成 0）
+				int32 RemainingAttacks = 0;
+				if (Card->IsAlive())
+				{
+					if (Side == TLW::EFaction::Opponent)
+					{
+						// 判据：你结束回合后进入的敌方回合里，它会不会攻击。
+						// 敌方回合开始时 BeginTurnFor 会清掉召唤失调并重置已用次数，
+						// 所以只要它还活着，下一个敌方回合就能攻击（哪怕现在是刚召唤、带失调）。
+						RemainingAttacks = FMath::Max(1, Card->AttacksPerTurn);
+					}
+					else
+					{
+						RemainingAttacks = Card->CanAttackNow()
+							? FMath::Max(0, Card->AttacksPerTurn - Card->AttacksUsedThisTurn)
+							: 0;
+					}
+				}
 				BattleWidget->SetBoardCard(Side, Lane, false, Card->Definition.DisplayName, Card->Definition.Cost,
 					Card->GetAttack(), Card->GetHealth(), Card->GetShield(), Card->Definition.RulesText,
-					Card->Definition.Type == TLW::ECardType::Minion);
+					Card->Definition.Type == TLW::ECardType::Minion, RemainingAttacks, Card->AttacksPerTurn);
 			}
 			else
 			{

@@ -80,7 +80,7 @@ bool FTLWSpec_17_Rewards::RunTest(const FString& Parameters)
 	WinCurrentMatch(Session);
 
 	TestTrue(TEXT("胜利后有奖励待领"), Session.HasPendingRewards());
-	TestEqual(TEXT("两次三选一加牌"), Session.GetAddRewardsRemaining(), FRunState::AddRewardCount);
+	TestEqual(TEXT("两次三选一加牌"), Session.GetAddRewardsRemaining(), FRunState::DefaultAddRewardCount());
 	TestEqual(TEXT("一次删牌"), Session.GetRemoveRewardsRemaining(), 1);
 
 	TArray<FName> Offer0;
@@ -89,7 +89,18 @@ bool FTLWSpec_17_Rewards::RunTest(const FString& Parameters)
 	Session.GetAddRewardOffer(1, Offer1);
 	TestEqual(TEXT("第一次奖励有三张"), Offer0.Num(), FRunState::RewardChoiceCount);
 	TestEqual(TEXT("第二次奖励有三张"), Offer1.Num(), FRunState::RewardChoiceCount);
-	TestTrue(TEXT("两次奖励内容不同"), Offer0[0] != Offer1[0] || Offer0[1] != Offer1[1]);
+	// 每一次三选一独立抽取：组内三张必须不同（两次之间可以重复）
+	auto AllDistinct = [](const TArray<FName>& Cards)
+	{
+		TSet<FName> Unique;
+		for (const FName& Card : Cards)
+		{
+			Unique.Add(Card);
+		}
+		return Unique.Num() == Cards.Num();
+	};
+	TestTrue(TEXT("第一组三张互不相同"), AllDistinct(Offer0));
+	TestTrue(TEXT("第二组三张互不相同"), AllDistinct(Offer1));
 
 	const int32 DeckBefore = Session.GetRunDeck()->Num();
 

@@ -24,6 +24,13 @@ namespace TLW
 		bool bSummoningSick = true;
 		bool bHasAttackedThisTurn = false;
 
+		/** 本回合已攻击次数 / 本回合允许次数（次数 > 1 供未来的「一回合两次」机制用） */
+		int32 AttacksUsedThisTurn = 0;
+		int32 AttacksPerTurn = 1;
+
+		/** 现在能不能攻击：活着、没过召唤失调、本回合还有攻击次数 */
+		bool CanAttackNow() const;
+
 		int32 GetAttack() const;
 		int32 GetHealth() const;
 		int32 GetShield() const;
@@ -44,6 +51,10 @@ namespace TLW
 		FDamageOutcome ApplyDamage(int32 Amount);
 		void AddAttack(int32 Amount);
 		void AddShield(int32 Amount);
+		/** 永久 +生命（同时提升上限） */
+		void AddHealth(int32 Amount);
+		/** 治疗，恢复到不超过上限 */
+		void Heal(int32 Amount);
 
 		/**
 		 * 进场初始化：拷贝静态值，冲锋牌清掉召唤失调。

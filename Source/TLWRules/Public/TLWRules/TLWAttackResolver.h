@@ -39,6 +39,9 @@ namespace TLW
 
 		/** 推秤之后刻度秤的真实读数（界面照这个显示，不要自己算） */
 		int32 ScaleValueAfter = 0;
+
+		/** 这一击之后，攻方本回合还剩几次攻击（界面立刻刷新 ●） */
+		int32 AttackerAttacksRemainingAfter = 0;
 	};
 
 	struct FAttackPhaseResult

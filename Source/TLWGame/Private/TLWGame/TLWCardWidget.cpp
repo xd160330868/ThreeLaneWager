@@ -122,6 +122,32 @@ FVector2D UTLWCardWidget::ToHandPanelPosition(const FPointerEvent& InMouseEvent)
 	return FVector2D(Local.X - Size.X * 0.5f, Local.Y - Size.Y);
 }
 
+void UTLWCardWidget::SetAttackCount(int32 Remaining, int32 MaxCount)
+{
+	if (AttackCount == nullptr)
+	{
+		return;
+	}
+
+	// 每剩一次画一个 ●；一次都没有就整块收起来，避免空占版面
+	if (Remaining <= 0)
+	{
+		AttackCount->SetText(FText::GetEmpty());
+		AttackCount->SetVisibility(ESlateVisibility::Collapsed);
+		return;
+	}
+
+	FString Dots;
+	for (int32 Index = 0; Index < Remaining; ++Index)
+	{
+		Dots += TEXT("●");
+	}
+
+	AttackCount->SetText(FText::FromString(Dots));
+	AttackCount->SetVisibility(ESlateVisibility::HitTestInvisible);
+	AttackCount->SetColorAndOpacity(FSlateColor(FLinearColor(0.35f, 1.0f, 0.45f, 1.0f)));
+}
+
 void UTLWCardWidget::SetSelected(bool bInSelected)
 {
 	bSelected = bInSelected;
@@ -317,6 +343,14 @@ void UTLWCardWidget::SetEmpty()
 	if (CardAttack != nullptr) { CardAttack->SetVisibility(ESlateVisibility::Collapsed); }
 	if (CardHealth != nullptr) { CardHealth->SetVisibility(ESlateVisibility::Collapsed); }
 	if (CardShield != nullptr) { CardShield->SetVisibility(ESlateVisibility::Collapsed); }
+
+	// 攻击次数指示也要清掉：否则随从死后这一格的 ● 会留在空槽位上
+	if (AttackCount != nullptr)
+	{
+		AttackCount->SetText(FText::GetEmpty());
+		AttackCount->SetVisibility(ESlateVisibility::Collapsed);
+	}
+
 	bIsMinionCard = true;
 }
 

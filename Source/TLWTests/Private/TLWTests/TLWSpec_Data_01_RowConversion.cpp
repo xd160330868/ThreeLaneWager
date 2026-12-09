@@ -43,7 +43,7 @@ bool FTLWSpec_Data_RowConversion::RunTest(const FString& Parameters)
 
 	MinionRow.Keywords.AddTag(ChargeTag);
 	TestTrue(TEXT("加冲锋标签后即冲锋"), MinionRow.ToCardDefinition().bCharge);
-	TestTrue(TEXT("HasCharge 与标签一致"), MinionRow.HasCharge());
+	TestTrue(TEXT("冲锋来自关键字标签"), MinionRow.ToCardDefinition().bCharge);
 
 	// 随从卡即使填了攻血盾之外的字段，也不该带出法术效果
 	MinionRow.Effect.Kind = ETLWCardEffectKind::DrawCards;

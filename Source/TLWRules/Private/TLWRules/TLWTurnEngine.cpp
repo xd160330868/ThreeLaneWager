@@ -86,6 +86,14 @@ namespace TLW
 		State.SetPhase(EMatchPhase::Cleanup);
 		CleanupPhase();
 
+		// 回合结束类效果（第 4 节第 6 步）：在清理之后、交给对方之前结算
+		TriggerTurnEndEffects(Side);
+		if (FMatchOutcome::ApplyIfDecided(State))
+		{
+			AttackResult.Result = State.GetResult();
+			return AttackResult;
+		}
+
 		// 人格的「回合结束」规则在清理之后触发（第 4 节第 6 步、第 6.2 节）
 		if (Side == EFaction::Opponent && RuleHook != nullptr)
 		{
@@ -135,6 +143,7 @@ namespace TLW
 			{
 				Card->bSummoningSick = false;
 				Card->bHasAttackedThisTurn = false;
+				Card->AttacksUsedThisTurn = 0;
 			}
 		}
 
@@ -144,15 +153,40 @@ namespace TLW
 
 	void FTurnEngine::TriggerTurnStartEffects(EFaction Side)
 	{
-		// 第 4 节第 1 步「每回合开始类效果」：赌棍每个己方回合开始攻击 +1
+		TriggerEffects(Side, ETriggerKind::OwnerTurnStart);
+	}
+
+	void FTurnEngine::TriggerTurnEndEffects(EFaction Side)
+	{
+		TriggerEffects(Side, ETriggerKind::OwnerTurnEnd);
+	}
+
+	void FTurnEngine::TriggerEffects(EFaction Side, ETriggerKind TriggerKind)
+	{
+		// 第 4 节第 1 步「每回合开始类效果」：遍历己方场上、按配置结算
 		for (int32 LaneIndex = 0; LaneIndex < Rules::LaneCount; ++LaneIndex)
 		{
-			FCardInstance* Card = State.GetBoard().GetCard(Side, static_cast<ELane>(LaneIndex));
-			if (Card == nullptr || Card->Definition.Trigger != ETriggerKind::OwnerTurnStart)
+			const ELane Lane = static_cast<ELane>(LaneIndex);
+			FCardInstance* Card = State.GetBoard().GetCard(Side, Lane);
+			if (Card == nullptr)
 			{
 				continue;
 			}
-			Card->AddAttack(Card->Definition.TriggerMagnitude);
+
+			// 主效果（老字段）只在回合开始时按攻击加成处理，保持既有卡不变
+			if (TriggerKind == ETriggerKind::OwnerTurnStart && Card->Definition.Trigger == ETriggerKind::OwnerTurnStart)
+			{
+				Card->AddAttack(Card->Definition.TriggerMagnitude);
+			}
+
+			// 附加效果：按各自的触发时机结算
+			for (const FCardEffect& Effect : Card->Definition.ExtraEffects)
+			{
+				if (Effect.Trigger == TriggerKind)
+				{
+					FEffectResolver::ResolveEffect(State, Side, Effect, Lane);
+				}
+			}
 		}
 	}
 

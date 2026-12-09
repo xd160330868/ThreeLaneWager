@@ -83,6 +83,12 @@ namespace TLW
 			{
 				UTLWEffectLibrary::ApplyAttackBuff(Actor->GetTLWAbilitySystemComponent(), Actor->GetTLWAbilitySystemComponent(), static_cast<float>(Amount));
 			}
+
+			// 削弱（负值）不能把攻击压到 0 以下：与 FPlainCardStats 的行为保持一致
+			if (GetAttack() < 0)
+			{
+				Actor->GetCardAttributes()->SetAttack(0.0f);
+			}
 		}
 	}
 
@@ -97,6 +103,40 @@ namespace TLW
 				UTLWEffectLibrary::ApplyShield(Actor->GetTLWAbilitySystemComponent(), Actor->GetTLWAbilitySystemComponent(), static_cast<float>(Amount));
 			}
 		}
+	}
+
+	void FGasCardStats::AddHealth(int32 Amount)
+	{
+		if (!IsValidStats() || Amount == 0)
+		{
+			return;
+		}
+
+		const int32 BeforeHealth = GetHealth();
+		UTLWEffectAssetLibrary::ApplyHealthBuff(Actor->GetTLWAbilitySystemComponent(), Actor->GetTLWAbilitySystemComponent(), static_cast<float>(Amount));
+
+		// 资产缺失时退回：直接改属性（当前生命与上限一起长）
+		if (GetHealth() == BeforeHealth)
+		{
+			UTLWCardAttributeSet* Attributes = Actor->GetCardAttributes();
+			const float NewMax = Attributes->GetMaxHealth() + static_cast<float>(Amount);
+			Attributes->SetMaxHealth(NewMax);
+			Attributes->SetHealth(Attributes->GetHealth() + static_cast<float>(Amount));
+		}
+	}
+
+	void FGasCardStats::Heal(int32 Amount)
+	{
+		if (!IsValidStats() || Amount <= 0)
+		{
+			return;
+		}
+
+		// 治疗钳制在上限：不允许超过 MaxHealth
+		UTLWCardAttributeSet* Attributes = Actor->GetCardAttributes();
+		const float Max = Attributes->GetMaxHealth();
+		const float Healed = FMath::Min(Max, Attributes->GetHealth() + static_cast<float>(Amount));
+		Attributes->SetHealth(Healed);
 	}
 
 	FGasStatsFactory::FGasStatsFactory(UWorld* InWorld)

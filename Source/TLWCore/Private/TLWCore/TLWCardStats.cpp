@@ -51,4 +51,22 @@ namespace TLW
 	void FPlainCardStats::AddAttack(int32 Amount) { Attack = FMath::Max(0, Attack + Amount); }
 
 	void FPlainCardStats::AddShield(int32 Amount) { ShieldValue = FMath::Max(0, ShieldValue + Amount); }
+
+	void FPlainCardStats::AddHealth(int32 Amount)
+	{
+		// 永久加血：当前值与上限一起长
+		MaxHealth += Amount;
+		Health += Amount;
+	}
+
+	void FPlainCardStats::Heal(int32 Amount)
+	{
+		if (Amount <= 0)
+		{
+			return;
+		}
+
+		// 钳制在上限：治疗不会让生命超过上限
+		Health = FMath::Min(MaxHealth, Health + Amount);
+	}
 }

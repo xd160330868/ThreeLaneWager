@@ -13,6 +13,10 @@ namespace
 	case ETLWCardEffectKind::GrantShield:       return TLW::EEffectKind::GrantShield;
 	case ETLWCardEffectKind::DamageEnemyMinion: return TLW::EEffectKind::DamageEnemyMinion;
 	case ETLWCardEffectKind::DrawCards:         return TLW::EEffectKind::DrawCards;
+		case ETLWCardEffectKind::BuffHealth:        return TLW::EEffectKind::BuffHealth;
+	case ETLWCardEffectKind::Heal:              return TLW::EEffectKind::Heal;
+	case ETLWCardEffectKind::PushScale:         return TLW::EEffectKind::PushScale;
+	case ETLWCardEffectKind::GrantCharge:       return TLW::EEffectKind::GrantCharge;
 	default:                                    return TLW::EEffectKind::None;
 	}
 	}
@@ -35,13 +39,13 @@ namespace
 
 	TLW::ETriggerKind ToCoreTriggerKind(ETLWCardTrigger Trigger)
 	{
-	return (Trigger == ETLWCardTrigger::OwnerTurnStart) ? TLW::ETriggerKind::OwnerTurnStart : TLW::ETriggerKind::None;
+	switch (Trigger)
+	{
+	case ETLWCardTrigger::OwnerTurnStart: return TLW::ETriggerKind::OwnerTurnStart;
+	case ETLWCardTrigger::OwnerTurnEnd:   return TLW::ETriggerKind::OwnerTurnEnd;
+	default:                              return TLW::ETriggerKind::None;
 	}
-}
-
-bool FTLWCardTableRow::HasCharge() const
-{
-	return Keywords.HasTagExact(TLWTag::Card_Keyword_Charge);
+	}
 }
 
 bool FTLWCardTableRow::Validate(FString& OutError) const
@@ -112,7 +116,8 @@ TLW::FCardDefinition FTLWCardTableRow::ToCardDefinition() const
 		Definition.Attack = Minion.Attack;
 		Definition.Health = Minion.Health;
 		Definition.Shield = Minion.Shield;
-		Definition.bCharge = HasCharge();
+		Definition.AttacksPerTurn = FMath::Max(1, Minion.AttacksPerTurn);
+		Definition.bCharge = Keywords.HasTagExact(TLWTag::Card_Keyword_Charge);
 	}
 
 	// 效果字段两类卡共用
@@ -121,6 +126,23 @@ TLW::FCardDefinition FTLWCardTableRow::ToCardDefinition() const
 	Definition.TargetKind = ToCoreTargetKind(Effect.TargetScope);
 	Definition.Trigger = ToCoreTriggerKind(Effect.Trigger);
 	Definition.TriggerMagnitude = (Effect.Trigger != ETLWCardTrigger::None) ? Effect.Magnitude : 0;
+
+	// 附加效果：各自带种类/数值/目标/触发时机
+	Definition.ExtraEffects.Reset();
+	for (const FTLWCardEffect& Extra : ExtraEffects)
+	{
+		if (Extra.IsEmpty())
+		{
+			continue;
+		}
+
+		TLW::FCardEffect Converted;
+		Converted.Kind = ToCoreEffectKind(Extra.Kind);
+		Converted.Magnitude = Extra.Magnitude;
+		Converted.TargetKind = ToCoreTargetKind(Extra.TargetScope);
+		Converted.Trigger = ToCoreTriggerKind(Extra.Trigger);
+		Definition.ExtraEffects.Add(Converted);
+	}
 
 	return Definition;
 }

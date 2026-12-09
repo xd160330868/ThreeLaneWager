@@ -46,14 +46,15 @@ struct TLWDATA_API FTLWCardTableRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Effect")
 	FTLWCardEffect Effect;
 
+	/** 附加效果：可以配多条，各自带触发时机（只允许自动目标）；主效果仍负责需要玩家选目标的那条 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Effect")
+	TArray<FTLWCardEffect> ExtraEffects;
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Card")
 	FString RulesText;
 
 	bool IsMinion() const { return Category == ETLWCardCategory::Minion; }
 	bool IsSpell() const { return Category == ETLWCardCategory::Spell; }
-
-	/** 带冲锋关键字（第 5.1 节） */
-	bool HasCharge() const;
 
 	/** 数据行 → 规则层静态定义 */
 	TLW::FCardDefinition ToCardDefinition() const;

@@ -6,7 +6,6 @@
 #include "TLWData/TLWCardLibraryDataTable.h"
 #include "TLWData/TLWCardTableRow.h"
 #include "TLWData/TLWOpponentTableRow.h"
-#include "TLWData/TLWRewardTableRow.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -59,14 +58,8 @@ bool FTLWSpec_Data_TableLibrary::RunTest(const FString& Parameters)
 	Butcher.RuleId = TEXT("Pickaxe");
 	OpponentTable->AddRow(TEXT("Butcher"), Butcher);
 
-	TStrongObjectPtr<UDataTable> RewardTable(NewObject<UDataTable>());
-	RewardTable->RowStruct = FTLWRewardTableRow::StaticStruct();
-	FTLWRewardTableRow Reward1;
-	Reward1.CardId = TEXT("Sword");
-	RewardTable->AddRow(TEXT("Sword"), Reward1);
-
 	FCardLibraryDataTable Library;
-	Library.Initialize(CardTable.Get(), OpponentTable.Get(), RewardTable.Get(), TArray<FName>());
+	Library.Initialize(CardTable.Get(), OpponentTable.Get(), TArray<FName>());
 	TestEqual(TEXT("卡表 3 行"), Library.NumCards(), 3);
 	TestEqual(TEXT("人格表 1 行"), Library.NumOpponents(), 1);
 
@@ -101,12 +94,15 @@ bool FTLWSpec_Data_TableLibrary::RunTest(const FString& Parameters)
 	Library.GetOpponentOrder(Order);
 	TestEqual(TEXT("没给顺序时按 MatchOrder 推出 1 场"), Order.Num(), 1);
 
+	// 奖励池 = 卡表里非初始牌（不再单独建奖励表）：这里 Charger、Bolt 都不是初始牌
 	TArray<FName> Pool;
 	Library.GetRewardPool(Pool);
-	TestEqual(TEXT("奖励池 1 张"), Pool.Num(), 1);
+	TestEqual(TEXT("奖励池 = 非初始牌 2 张"), Pool.Num(), 2);
+	TestFalse(TEXT("初始牌不在奖励池里"), Pool.Contains(FName(TEXT("Grunt"))));
+	TestTrue(TEXT("非初始牌在奖励池里"), Pool.Contains(FName(TEXT("Bolt"))));
 
 	FCardLibraryDataTable Empty;
-	Empty.Initialize(nullptr, nullptr, nullptr, TArray<FName>());
+	Empty.Initialize(nullptr, nullptr, TArray<FName>());
 	TestEqual(TEXT("空表不崩：0 张卡"), Empty.NumCards(), 0);
 
 	return true;

@@ -10,6 +10,7 @@ namespace
 	const TCHAR* AttackBuffPath = TEXT("/Game/Data/Effects/GE_Card_AttackBuff.GE_Card_AttackBuff");
 	const TCHAR* ShieldPath = TEXT("/Game/Data/Effects/GE_Card_Shield.GE_Card_Shield");
 	const TCHAR* DamagePath = TEXT("/Game/Data/Effects/GE_Card_Damage.GE_Card_Damage");
+	const TCHAR* HealthBuffPath = TEXT("/Game/Data/Effects/GE_Card_HealthBuff.GE_Card_HealthBuff");
 
 	/** 资产存在就用资产施加；返回 false 表示没走成（调用方退回瞬态 GE） */
 	bool ApplyWithAsset(UAbilitySystemComponent* Source, UAbilitySystemComponent* Target, const TCHAR* Path, float Magnitude)
@@ -67,9 +68,21 @@ bool UTLWEffectAssetLibrary::ApplyDamage(UAbilitySystemComponent* Source, UAbili
 	return UTLWEffectLibrary::ApplyDamage(Source, Target, Magnitude);
 }
 
+bool UTLWEffectAssetLibrary::ApplyHealthBuff(UAbilitySystemComponent* Source, UAbilitySystemComponent* Target, float Magnitude)
+{
+	// GE_Card_HealthBuff 自己带两个 modifier（Health 与 MaxHealth 各一个），
+	// 所以这里施加一次就同时提升当前生命与上限。
+	if (ApplyWithAsset(Source, Target, HealthBuffPath, Magnitude))
+	{
+		return true;
+	}
+	return false;
+}
+
 bool UTLWEffectAssetLibrary::HasEffectAssets()
 {
 	return LoadObject<UGameplayEffect>(nullptr, AttackBuffPath) != nullptr
 		&& LoadObject<UGameplayEffect>(nullptr, ShieldPath) != nullptr
-		&& LoadObject<UGameplayEffect>(nullptr, DamagePath) != nullptr;
+		&& LoadObject<UGameplayEffect>(nullptr, DamagePath) != nullptr
+		&& LoadObject<UGameplayEffect>(nullptr, HealthBuffPath) != nullptr;
 }

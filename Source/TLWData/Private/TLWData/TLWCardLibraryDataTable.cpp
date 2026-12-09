@@ -5,13 +5,12 @@
 #include "Engine/DataTable.h"
 #include "TLWData/TLWCardTableRow.h"
 #include "TLWData/TLWOpponentTableRow.h"
-#include "TLWData/TLWRewardTableRow.h"
 
 namespace TLW
 {
 	FCardLibraryDataTable::~FCardLibraryDataTable() = default;
 
-	void FCardLibraryDataTable::Initialize(const UDataTable* InCardTable, const UDataTable* InOpponentTable, const UDataTable* InRewardTable, const TArray<FName>& InOpponentOrder)
+	void FCardLibraryDataTable::Initialize(const UDataTable* InCardTable, const UDataTable* InOpponentTable, const TArray<FName>& InOpponentOrder)
 	{
 		Cards.Reset();
 		CardIndexById.Reset();
@@ -41,6 +40,11 @@ namespace TLW
 				if (Row->bStarter)
 				{
 					StarterDeckCardIds.Add(Definition.Id);
+		}
+		else
+		{
+			// 非初始牌 = 可被战后奖励获得的卡（不再单独建奖励表）
+			RewardPoolCardIds.Add(Definition.Id);
 				}
 
 				CardIndexById.Add(Definition.Id, Cards.Add(MoveTemp(Definition)));
@@ -89,20 +93,6 @@ namespace TLW
 			for (const TPair<int32, FName>& Entry : Ordered)
 			{
 				OpponentOrder.Add(Entry.Value);
-			}
-		}
-		
-		if (InRewardTable != nullptr)
-		{
-			static const FString Context(TEXT("FCardLibraryDataTable::Initialize(Rewards)"));
-			for (const FName& RowName : InRewardTable->GetRowNames())
-			{
-				const FTLWRewardTableRow* Row = InRewardTable->FindRow<FTLWRewardTableRow>(RowName, Context, false);
-				if (Row == nullptr)
-				{
-					continue;
-				}
-				RewardPoolCardIds.Add(Row->CardId.IsNone() ? RowName : Row->CardId);
 			}
 		}
 	}

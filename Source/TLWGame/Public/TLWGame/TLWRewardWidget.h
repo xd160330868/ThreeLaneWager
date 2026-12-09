@@ -8,27 +8,50 @@
 
 class UButton;
 class UTextBlock;
+class UScrollBox;
+class UHorizontalBox;
 
-DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnTLWRewardOpenCards, int32, OfferIndex);
-DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnTLWRewardOpenRemove);
-DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnTLWRewardContinue);
+/** 一级奖励界面上的一条奖励（=一个按钮） */
+USTRUCT(BlueprintType)
+struct TLWGAME_API FTLWRewardItem
+{
+	GENERATED_BODY()
 
-/** 一级奖励界面要显示的内容（只有必要信息，不再堆卡名） */
+	UPROPERTY(BlueprintReadOnly, Category = "Reward") FText Label;
+	UPROPERTY(BlueprintReadOnly, Category = "Reward") int32 ItemIndex = 0;
+	UPROPERTY(BlueprintReadOnly, Category = "Reward") bool bUsed = false;
+};
+
+/** 一级奖励界面内容：条目由对手数据决定，界面按条目生成按钮 */
 USTRUCT(BlueprintType)
 struct TLWGAME_API FTLWRewardView
 {
 	GENERATED_BODY()
 
 	UPROPERTY(BlueprintReadOnly, Category = "Reward") FText Title;
-	/** 两次卡牌奖励是否已用掉 */
-	UPROPERTY(BlueprintReadOnly, Category = "Reward") TArray<bool> OfferUsed;
-	UPROPERTY(BlueprintReadOnly, Category = "Reward") int32 RemoveRemaining = 0;
-	UPROPERTY(BlueprintReadOnly, Category = "Reward") int32 AddRemaining = 0;
+	UPROPERTY(BlueprintReadOnly, Category = "Reward") TArray<FTLWRewardItem> Items;
+};
+
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnTLWRewardItemChosen, int32, ItemIndex);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnTLWRewardContinue);
+
+/** 一条奖励按钮的点击代理 */
+UCLASS()
+class TLWGAME_API UTLWRewardItemEntry : public UObject
+{
+	GENERATED_BODY()
+
+public:
+	UPROPERTY() int32 ItemIndex = 0;
+	UPROPERTY() TWeakObjectPtr<class UTLWRewardWidget> Owner;
+
+	UFUNCTION()
+	void HandleClicked();
 };
 
 /**
- * 战后奖励一级界面（WBP_Reward 的父类）：卡牌奖励 ×2 + 删牌 ×1 + 继续。
- * 具体选牌 / 删牌交给二级界面，这里只负责发信号。
+ * 战后奖励一级界面（WBP_Reward 的父类）：
+ * 按钮数量与种类由对手数据的奖励配置决定，代码不再写死「两张卡 + 一次删牌」。
  */
 UCLASS()
 class TLWGAME_API UTLWRewardWidget : public UTLWUIScreen
@@ -36,8 +59,7 @@ class TLWGAME_API UTLWRewardWidget : public UTLWUIScreen
 	GENERATED_BODY()
 
 public:
-	UPROPERTY(BlueprintAssignable, Category = "Reward") FOnTLWRewardOpenCards OnOpenCards;
-	UPROPERTY(BlueprintAssignable, Category = "Reward") FOnTLWRewardOpenRemove OnOpenRemove;
+	UPROPERTY(BlueprintAssignable, Category = "Reward") FOnTLWRewardItemChosen OnItemChosen;
 	UPROPERTY(BlueprintAssignable, Category = "Reward") FOnTLWRewardContinue OnContinueRequested;
 
 	UFUNCTION(BlueprintCallable, Category = "Reward")
@@ -46,23 +68,19 @@ public:
 protected:
 	virtual TSharedRef<SWidget> RebuildWidget() override;
 
-	UFUNCTION() void HandleOfferButton0();
-	UFUNCTION() void HandleOfferButton1();
-	UFUNCTION() void HandleRemoveButton();
 	UFUNCTION() void HandleContinueClicked();
 
-	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "Reward") TObjectPtr<UTextBlock> TitleText;
-	/** WBP_Reward 里实际用的标题控件名 */
+	/** WBP 里建好的标题与滚动框（奖励按钮由代码塞进 RewardBox） */
 	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "Reward") TObjectPtr<UTextBlock> RewardText;
-	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "Reward") TObjectPtr<UButton> OfferButton0;
-	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "Reward") TObjectPtr<UButton> OfferButton1;
-	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "Reward") TObjectPtr<UButton> RemoveButton;
+	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "Reward") TObjectPtr<UScrollBox> RewardBox;
 	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "Reward") TObjectPtr<UButton> ContinueButton;
 
 private:
 	void EnsureLayout();
-	void RefreshState();
 	FTLWRewardView CachedView;
+	/** RewardBox 里承载按钮的一列（ScrollBox 本身不能设子项间距） */
+	UPROPERTY() TObjectPtr<class UVerticalBox> ItemColumn;
+	UPROPERTY() TArray<TObjectPtr<UTLWRewardItemEntry>> ItemEntries;
 	bool bLayoutBuilt = false;
 };
 
@@ -83,10 +101,7 @@ public:
 	void HandleClicked(class UTLWCardWidget* Card);
 };
 
-/**
- * 二级界面（WBP_SelectReward 的父类）：一排卡（间距大），点一张就选中。
- * WBP 里有 CardRow(HorizontalBox) 就往里放卡；没有就运行时自建。
- */
+/** 二级界面（WBP_SelectReward 的父类）：一排卡，点一张即选中 */
 UCLASS()
 class TLWGAME_API UTLWSelectRewardWidget : public UTLWUIScreen
 {
@@ -105,11 +120,9 @@ protected:
 	UFUNCTION() void HandleBackClicked();
 
 	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "Reward") TObjectPtr<UTextBlock> TitleText;
-	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "Reward") TObjectPtr<class UHorizontalBox> CardRow;
-	/** WBP_SelectReward 里实际放卡的那一行 */
-	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "Reward") TObjectPtr<class UHorizontalBox> RewardSelectBox;
+	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "Reward") TObjectPtr<UHorizontalBox> CardRow;
+	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "Reward") TObjectPtr<UHorizontalBox> RewardSelectBox;
 	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "Reward") TObjectPtr<UButton> BackButton;
-	/** WBP_SelectReward 里的返回键名 */
 	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "Reward") TObjectPtr<UButton> DenyButton;
 
 private:

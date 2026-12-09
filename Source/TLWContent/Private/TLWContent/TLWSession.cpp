@@ -67,8 +67,28 @@ void FSession::GrantRewardsIfWon()
 		return;
 	}
 
-	// 每场的备选用各自场次的种子，读档重进也是同一组
-	RunState->GrantPostMatchRewards(RewardPool, Rules::MakeMatchSeed(Seed, RunState->GetMatchIndex()));
+	// 奖励组成来自对手数据；备选用各自场次的种子，读档重进也是同一组
+	RunState->GrantPostMatchRewards(CurrentOpponent.Rewards, RewardPool, Rules::MakeMatchSeed(Seed, RunState->GetMatchIndex()));
+}
+
+int32 FSession::GetPendingRewardCount() const
+{
+	return RunState != nullptr ? RunState->GetPendingRewardCount() : 0;
+}
+
+ERewardKind FSession::GetPendingRewardKind(int32 ItemIndex) const
+{
+	return RunState != nullptr ? RunState->GetPendingRewardKind(ItemIndex) : ERewardKind::AddCard;
+}
+
+bool FSession::IsPendingRewardUsed(int32 ItemIndex) const
+{
+	return RunState == nullptr || RunState->IsPendingRewardUsed(ItemIndex);
+}
+
+int32 FSession::GetAddOfferIndexForItem(int32 ItemIndex) const
+{
+	return RunState != nullptr ? RunState->GetAddOfferIndexForItem(ItemIndex) : INDEX_NONE;
 }
 
 bool FSession::HasPendingRewards() const
@@ -234,7 +254,17 @@ const TArray<FName>* FSession::GetRunDeck() const
 		RunOpponentTurn(Sequence);
 
 		const FCombatState& StateAfter = Match->GetState();
-		Sequence.PlayerDrawnCards = StateAfter.GetFaction(EFaction::Player).Hand.Num() - HandBefore;
+		// 新回合每格可攻击次数（召唤失调或已打光的记 0）
+	Sequence.PlayerAttackDotsAfter.Reset();
+	for (int32 LaneIndex = 0; LaneIndex < Rules::LaneCount; ++LaneIndex)
+	{
+		const FCardInstance* Card = StateAfter.GetBoard().GetCard(EFaction::Player, static_cast<ELane>(LaneIndex));
+		Sequence.PlayerAttackDotsAfter.Add((Card != nullptr && Card->CanAttackNow())
+			? FMath::Max(0, Card->AttacksPerTurn - Card->AttacksUsedThisTurn)
+			: 0);
+	}
+
+	Sequence.PlayerDrawnCards = StateAfter.GetFaction(EFaction::Player).Hand.Num() - HandBefore;
 		Sequence.PlayerEnergyAfter = StateAfter.GetFaction(EFaction::Player).GetEnergy();
 		Sequence.PlayerTurnNumberAfter = StateAfter.GetTurnNumber();
 		Sequence.bMatchFinished = Match->IsFinished();

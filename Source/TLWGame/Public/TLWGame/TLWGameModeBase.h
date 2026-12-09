@@ -204,6 +204,7 @@ private:
 	UFUNCTION() void HandleMainMenuContinue();
 	UFUNCTION() void HandleMainMenuQuit();
 
+	UFUNCTION() void HandleRewardItemChosen(int32 ItemIndex);
 	UFUNCTION() void HandleRewardOpenCards(int32 OfferIndex);
 	UFUNCTION() void HandleRewardOpenRemove();
 	UFUNCTION() void HandleRewardContinue();

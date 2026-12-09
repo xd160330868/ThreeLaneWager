@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "TLWCore/TLWAiWeights.h"
+#include "TLWCore/TLWRewardTypes.h"
 #include "TLWCore/TLWRulesTypes.h"
 
 namespace TLW
@@ -26,5 +27,8 @@ namespace TLW
 		TArray<FName> DeckCardIds;
 
 		FAiWeights AiWeights;
+
+		/** 打赢这个对手后给哪些奖励（顺序即界面按钮顺序）；空 = 用默认 两张卡 + 一次删牌 */
+		TArray<FRewardGrant> Rewards;
 	};
 }

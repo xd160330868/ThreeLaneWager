@@ -20,6 +20,10 @@ enum class ETLWCardEffectKind : uint8
 	GrantShield       UMETA(DisplayName = "获得护盾 N"),
 	DamageEnemyMinion UMETA(DisplayName = "对敌方一张牌造成 N 伤害"),
 	DrawCards         UMETA(DisplayName = "抽 N 张"),
+	BuffHealth        UMETA(DisplayName = "永久生命 +N（同时提升上限）"),
+	Heal              UMETA(DisplayName = "治疗 N（不超过上限）"),
+	PushScale         UMETA(DisplayName = "推秤 N（正数推向自己，负数推向对面）"),
+	GrantCharge       UMETA(DisplayName = "目标获得冲锋"),
 };
 
 /**
@@ -57,6 +61,7 @@ enum class ETLWCardTrigger : uint8
 {
 	None            UMETA(DisplayName = "立即生效"),
 	OwnerTurnStart  UMETA(DisplayName = "己方回合开始"),
+	OwnerTurnEnd    UMETA(DisplayName = "己方回合结束"),
 };
 
 /** 随从卡专属数值：攻击 / 生命 / 护盾。 */
@@ -74,6 +79,10 @@ struct TLWDATA_API FTLWMinionStats
 	/** 关键字「护盾 N」的数值，0 表示没有护盾（第 5.1 节） */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Minion")
 	int32 Shield = 0;
+
+	/** 一回合能攻击几次；默认 1，改成 2 就是「一回合两次」 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Minion")
+	int32 AttacksPerTurn = 1;
 };
 
 /**

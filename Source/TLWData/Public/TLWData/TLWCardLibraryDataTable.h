@@ -17,10 +17,11 @@ namespace TLW
 		virtual ~FCardLibraryDataTable() override;
 
 		/**
-		 * 三个表都可以为空：空表就是「查不到」，不崩。
+		 * 两个表都可以为空：空表就是「查不到」，不崩。
+		 * 奖励池不再单独建表：卡表里 bStarter == false 的卡就是可被奖励获得的卡。
 		 * InOpponentOrder 为空时，按人格行的 MatchOrder 升序生成三场顺序。
 		 */
-		void Initialize(const UDataTable* InCardTable, const UDataTable* InOpponentTable, const UDataTable* InRewardTable, const TArray<FName>& InOpponentOrder);
+		void Initialize(const UDataTable* InCardTable, const UDataTable* InOpponentTable, const TArray<FName>& InOpponentOrder);
 
 		virtual const FCardDefinition* FindCard(FName CardId) const override;
 		virtual bool FindOpponentProfile(FName ProfileId, FOpponentProfile& OutProfile) const override;

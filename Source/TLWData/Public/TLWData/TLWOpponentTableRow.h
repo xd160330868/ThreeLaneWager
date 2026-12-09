@@ -36,6 +36,10 @@ struct TLWDATA_API FTLWOpponentTableRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Opponent")
 	TArray<FName> DeckCardIds;
 
+	/** 战后奖励组成：AddCard / RemoveCard，写几个就给几个按钮；留空 = 默认 两张卡 + 一次删牌 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Opponent")
+	TArray<FName> RewardKinds;
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Opponent")
 	float Aggression = 0.5f;
 

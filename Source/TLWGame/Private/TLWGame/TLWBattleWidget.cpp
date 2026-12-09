@@ -136,8 +136,10 @@ void UTLWBattleWidget::HighlightDropTarget(bool bHasTarget, TLW::EFaction Side, 
 
 			const bool bThisOne = bHasTarget && EachSide == Side && EachLane == Lane;
 			const FLinearColor DefaultColor(0.08f, 0.10f, 0.14f, 0.85f);
-			const FLinearColor ValidColor(0.10f, 0.45f, 0.20f, 0.95f);
-			const FLinearColor InvalidColor(0.50f, 0.12f, 0.12f, 0.95f);
+			// 拖拽提示现在对比度更高：原来的绿在卡面上几乎看不出来
+			const FLinearColor ValidColor(0.15f, 1.0f, 0.35f, 1.0f);
+			const FLinearColor InvalidColor(1.0f, 0.20f, 0.20f, 1.0f);
+
 			Border->SetBrushColor(bThisOne ? (bValid ? ValidColor : InvalidColor) : DefaultColor);
 		}
 	}
@@ -427,6 +429,9 @@ void UTLWBattleWidget::ApplySequenceEvent(int32 Index)
 			// 玩家在下排朝上冲，对手在上排朝下冲
 			const FVector2D Direction(0.0f, Event.Side == TLW::EFaction::Player ? -1.0f : 1.0f);
 			Attacker->PlayLungeTowards(Direction);
+
+			// 打完之后立刻刷新「还能攻击几次」的 ●（不等整轮结束）
+			Attacker->SetAttackCount(Event.AttackerDotsAfter);
 		}
 
 		const TLW::EFaction VictimSide = (Event.Side == TLW::EFaction::Player) ? TLW::EFaction::Opponent : TLW::EFaction::Player;
@@ -484,8 +489,17 @@ void UTLWBattleWidget::ApplySequenceEvent(int32 Index)
 	}
 
 	case ESeqEventKind::TurnSwitch:
-		// 只是给「回到你的回合」留一点时间，不写进战报
+	{
+		// 回到玩家回合：把每格的 ● 按新回合的真实可攻击次数点亮
+		for (int32 LaneIndex = 0; LaneIndex < Event.PlayerDotsAfter.Num() && LaneIndex < TLW::Rules::LaneCount; ++LaneIndex)
+		{
+			if (UTLWCardWidget* Card = GetBoardCardWidget(TLW::EFaction::Player, static_cast<TLW::ELane>(LaneIndex)))
+			{
+				Card->SetAttackCount(Event.PlayerDotsAfter[LaneIndex]);
+			}
+		}
 		break;
+	}
 	}
 }
 
@@ -519,6 +533,7 @@ void UTLWBattleWidget::PlayTurnSequence(const TLW::FTLWTurnSequence& Sequence)
 		Event.VictimHealthAfter = Step.VictimHealthAfter;
 		Event.VictimShieldAfter = Step.VictimShieldAfter;
 		Event.ScaleValueAfter = Step.ScaleValueAfter;
+		Event.AttackerDotsAfter = Step.AttackerAttacksRemainingAfter;
 
 		const UTLWCardWidget* AttackerWidget = GetBoardCardWidget(Step.AttackerSide, Step.Lane);
 		const FText AttackerName = (AttackerWidget != nullptr) ? AttackerWidget->GetDisplayName() : FText::FromName(Step.AttackerCardId);
@@ -573,6 +588,7 @@ void UTLWBattleWidget::PlayTurnSequence(const TLW::FTLWTurnSequence& Sequence)
 		Event.VictimHealthAfter = Step.VictimHealthAfter;
 		Event.VictimShieldAfter = Step.VictimShieldAfter;
 		Event.ScaleValueAfter = Step.ScaleValueAfter;
+		Event.AttackerDotsAfter = Step.AttackerAttacksRemainingAfter;
 
 		const UTLWCardWidget* AttackerWidget = GetBoardCardWidget(Step.AttackerSide, Step.Lane);
 		const FText AttackerName = (AttackerWidget != nullptr) ? AttackerWidget->GetDisplayName() : FText::FromName(Step.AttackerCardId);
@@ -597,6 +613,7 @@ void UTLWBattleWidget::PlayTurnSequence(const TLW::FTLWTurnSequence& Sequence)
 	{
 		FSeqEvent Event;
 		Event.Kind = ESeqEventKind::TurnSwitch;
+		Event.PlayerDotsAfter = Sequence.PlayerAttackDotsAfter;
 		Event.Text = FText::FromString(FString::Printf(TEXT("你的回合：抽 %d 张，能量 %d"),
 			Sequence.PlayerDrawnCards, Sequence.PlayerEnergyAfter));
 		SequenceEvents.Add(Event);
@@ -704,7 +721,7 @@ void UTLWBattleWidget::SetResources(int32 OpponentDeckCount, int32 LampsCount, i
 	if (DiscardButtonWidget != nullptr) { DiscardButtonWidget->SetCount(DiscardCount); }
 }
 
-void UTLWBattleWidget::SetBoardCard(TLW::EFaction Side, TLW::ELane Lane, bool bEmpty, const FText& Name, int32 Cost, int32 Attack, int32 Health, int32 Shield, const FText& Description, bool bIsMinion)
+void UTLWBattleWidget::SetBoardCard(TLW::EFaction Side, TLW::ELane Lane, bool bEmpty, const FText& Name, int32 Cost, int32 Attack, int32 Health, int32 Shield, const FText& Description, bool bIsMinion, int32 RemainingAttacks, int32 MaxAttacks)
 {
 	const TObjectPtr<UTLWCardWidget> BoardSlots[6] = {
 		CardView_Enemy_Left, CardView_Enemy_Middle, CardView_Enemy_Right,
@@ -723,6 +740,7 @@ void UTLWBattleWidget::SetBoardCard(TLW::EFaction Side, TLW::ELane Lane, bool bE
 	else
 	{
 		View->SetCardData(Name, Cost, Attack, Health, Shield, Description, bIsMinion);
+		View->SetAttackCount(RemainingAttacks, MaxAttacks);
 	}
 }
 

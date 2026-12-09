@@ -8,7 +8,6 @@
 #include "HAL/FileManager.h"
 #include "TLWData/TLWCardTableRow.h"
 #include "TLWData/TLWOpponentTableRow.h"
-#include "TLWData/TLWRewardTableRow.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -77,6 +76,16 @@ namespace
 		{ TEXT("Chip"),             TEXT("筹码"),     1, 1, 3, 1, false, false, ETLWCardTrigger::None, 0, TEXT("护盾 1") },
 	};
 
+	// —— 战后奖励可获得的卡（bStarter = false）：数值/费用比略强于初始牌，让「拿奖励」更值 ——
+	const FMinionSeed GRewardMinionSeeds[] =
+	{
+		{ TEXT("Bruiser"),  TEXT("悍匪"),  3, 4, 4, 0, false, false, ETLWCardTrigger::None, 0, TEXT("") },
+		{ TEXT("Ironhide"), TEXT("铁皮"),  4, 3, 7, 2, false, false, ETLWCardTrigger::None, 0, TEXT("护盾 2") },
+		{ TEXT("Raider"),   TEXT("冲锋骑"), 3, 4, 2, 0, true,  false, ETLWCardTrigger::None, 0, TEXT("冲锋") },
+		{ TEXT("Warden"),   TEXT("狱卒"),  2, 2, 5, 0, false, false, ETLWCardTrigger::None, 0, TEXT("") },
+		{ TEXT("Juggler"),  TEXT("抛球手"), 3, 3, 4, 0, false, false, ETLWCardTrigger::OwnerTurnStart, 1, TEXT("己方回合开始 攻击 +1") },
+	};
+
 	const FSpellSeed GSpellSeeds[] =
 	{
 		// —— 玩家起始法术（第 5.2 节）——
@@ -87,7 +96,51 @@ namespace
 		// —— 战后奖励法术（第 5.3 节）——
 		{ TEXT("FireOil"),      TEXT("火油"),   2, false, ETLWCardEffectKind::DamageEnemyMinion, 4, ETLWEffectTargetScope::ChosenEnemyMinion,        TEXT("选一条有敌方牌的路 对该牌造成 4 点伤害") },
 		{ TEXT("WarBanner"),    TEXT("军旗"),   2, false, ETLWCardEffectKind::BuffAttack,        1, ETLWEffectTargetScope::AllFriendlyMinions, TEXT("己方场上所有牌攻击 +1（永久）") },
+
+		// —— 用新原语组合出来的奖励法术 ——
+		{ TEXT("HealthCharm"),  TEXT("护心甲"), 2, false, ETLWCardEffectKind::BuffHealth,        3, ETLWEffectTargetScope::ChosenFriendlyMinion, TEXT("选己方一张牌 生命 +3（同时提升上限）") },
+		{ TEXT("Mend"),         TEXT("医疗"),   2, false, ETLWCardEffectKind::Heal,              4, ETLWEffectTargetScope::ChosenFriendlyMinion, TEXT("选己方一张牌 恢复 4 点生命（不超过上限）") },
+		{ TEXT("Rust"),         TEXT("锈蚀"),   2, false, ETLWCardEffectKind::BuffAttack,       -2, ETLWEffectTargetScope::ChosenEnemyMinion,    TEXT("选敌方一张牌 攻击 -2（永久）") },
+		{ TEXT("Sledgehammer"), TEXT("重锤"),   3, false, ETLWCardEffectKind::DamageEnemyMinion, 6, ETLWEffectTargetScope::ChosenEnemyMinion,    TEXT("选一条有敌方牌的路 对该牌造成 6 点伤害") },
+		{ TEXT("Bulwark"),      TEXT("坚甲"),   2, false, ETLWCardEffectKind::GrantShield,       5, ETLWEffectTargetScope::ChosenFriendlyMinion, TEXT("选己方一张牌 获得护盾 5") },
+		{ TEXT("QuickDraw"),    TEXT("急抽"),   2, false, ETLWCardEffectKind::DrawCards,         3, ETLWEffectTargetScope::None,                 TEXT("抽 3 张") },
 	};
+
+namespace
+{
+	/** 起始牌基线（第 5.2 节）：作为"低配参照"，奖励卡一律优于它 */
+	struct FStarterBaseline
+	{
+		const TCHAR* Id;
+		int32 Cost;
+		int32 Attack;
+		int32 Health;
+		int32 Shield;
+	};
+
+	const FStarterBaseline GStarterBaselines[] =
+	{
+		{ TEXT("Drunk"),      1, 1, 2, 0 },
+		{ TEXT("Hound"),      1, 1, 1, 0 },
+		{ TEXT("Thug"),       2, 2, 2, 0 },
+		{ TEXT("QuickBlade"), 2, 2, 1, 0 },
+		{ TEXT("Veteran"),    3, 3, 3, 0 },
+		{ TEXT("Statue"),     3, 1, 5, 2 },
+		{ TEXT("Blacksmith"), 2, 1, 3, 1 },
+		{ TEXT("Gambler"),    2, 1, 2, 0 },
+	};
+
+	/** 复杂机制的示例卡：入场推秤 -2，回合结束让己方所有随从获得冲锋 */
+	struct FComplexCardSeed
+	{
+		const TCHAR* Id;
+		const TCHAR* DisplayName;
+		int32 Cost;
+		int32 Attack;
+		int32 Health;
+		const TCHAR* RulesText;
+	};
+}
 
 	void FillDeck(TArray<FName>& OutDeck, const TCHAR* Id, int32 Count)
 	{
@@ -116,22 +169,26 @@ bool FTLWEditorSeedTables::RunTest(const FString& Parameters)
 {
 	const TCHAR* CardPackageName = TEXT("/Game/Data/DT_Cards");
 	const TCHAR* OpponentPackageName = TEXT("/Game/Data/DT_Opponents");
-	const TCHAR* RewardPackageName = TEXT("/Game/Data/DT_Rewards");
-
+	
 	const FGameplayTag ChargeTag = FGameplayTag::RequestGameplayTag(ChargeTagName, false);
 	if (!TestTrue(TEXT("Card.Keyword.Charge 已在 DefaultGameplayTags.ini 注册"), ChargeTag.IsValid()))
 	{
 		return false;
 	}
 
-	// —— 卡表 ——
-	UPackage* CardPackage = CreatePackage(CardPackageName);
-	UDataTable* CardTable = NewObject<UDataTable>(CardPackage, TEXT("DT_Cards"), RF_Public | RF_Standalone);
-	if (!TestNotNull(TEXT("卡表对象创建成功"), CardTable))
+	// —— 卡表（追加模式：已有的行一律不动，缺的补上）——
+	UDataTable* CardTable = LoadObject<UDataTable>(nullptr, TEXT("/Game/Data/DT_Cards.DT_Cards"));
+	if (CardTable == nullptr)
+	{
+		UPackage* NewPackage = CreatePackage(CardPackageName);
+		CardTable = NewObject<UDataTable>(NewPackage, TEXT("DT_Cards"), RF_Public | RF_Standalone);
+		CardTable->RowStruct = FTLWCardTableRow::StaticStruct();
+	}
+	if (!TestNotNull(TEXT("卡表对象就绪"), CardTable))
 	{
 		return false;
 	}
-	CardTable->RowStruct = FTLWCardTableRow::StaticStruct();
+	UPackage* CardPackage = CardTable->GetOutermost();
 
 	int32 StarterCount = 0;
 	int32 MinionCount = 0;
@@ -158,9 +215,41 @@ bool FTLWEditorSeedTables::RunTest(const FString& Parameters)
 		Row.Effect.Trigger = Seed.PassiveTrigger;
 		Row.Effect.Magnitude = Seed.PassiveMagnitude;
 
+		if (CardTable->FindRow<FTLWCardTableRow>(FName(Seed.Id), TEXT("seed"), false) != nullptr)
+		{
+			continue;
+		}
 		CardTable->AddRow(FName(Seed.Id), Row);
 		++MinionCount;
 		StarterCount += Seed.bStarter ? 1 : 0;
+	}
+
+	// 追加：奖励卡里的随从
+	for (const FMinionSeed& Seed : GRewardMinionSeeds)
+	{
+		FTLWCardTableRow Row;
+		Row.CardId = Seed.Id;
+		Row.DisplayName = Seed.DisplayName;
+		Row.Category = ETLWCardCategory::Minion;
+		Row.bStarter = Seed.bStarter;
+		Row.Cost = Seed.Cost;
+		Row.Minion.Attack = Seed.Attack;
+		Row.Minion.Health = Seed.Health;
+		Row.Minion.Shield = Seed.Shield;
+		Row.RulesText = Seed.RulesText;
+
+		if (Seed.bCharge)
+		{
+			Row.Keywords.AddTag(ChargeTag);
+		}
+
+		Row.Effect.Trigger = Seed.PassiveTrigger;
+		Row.Effect.Magnitude = Seed.PassiveMagnitude;
+
+		if (CardTable->FindRow<FTLWCardTableRow>(FName(Seed.Id), TEXT("seed"), false) == nullptr)
+		{
+			CardTable->AddRow(FName(Seed.Id), Row);
+		}
 	}
 
 	for (const FSpellSeed& Seed : GSpellSeeds)
@@ -176,9 +265,74 @@ bool FTLWEditorSeedTables::RunTest(const FString& Parameters)
 		Row.Effect.Magnitude = Seed.Magnitude;
 		Row.Effect.TargetScope = Seed.TargetScope;
 
+		if (CardTable->FindRow<FTLWCardTableRow>(FName(Seed.Id), TEXT("seed"), false) != nullptr)
+		{
+			continue;
+		}
 		CardTable->AddRow(FName(Seed.Id), Row);
 		++SpellCount;
 		StarterCount += Seed.bStarter ? 1 : 0;
+	}
+
+	// —— 起始牌基线：奖励卡一律优于它，所以这里统一压低起始牌数值 ——
+	for (const FStarterBaseline& Baseline : GStarterBaselines)
+	{
+		FTLWCardTableRow* Row = CardTable->FindRow<FTLWCardTableRow>(FName(Baseline.Id), TEXT("seed(starter)"), false);
+		if (Row == nullptr)
+		{
+			continue;
+		}
+		Row->Cost = Baseline.Cost;
+		Row->Minion.Attack = Baseline.Attack;
+		Row->Minion.Health = Baseline.Health;
+		Row->Minion.Shield = Baseline.Shield;
+	}
+
+	// —— 复杂机制示例卡：多效果 + 各自触发时机，全部来自表格配置 ——
+	{
+		const FComplexCardSeed ComplexSeed{ TEXT("Conductor"), TEXT("指挥家"), 3, 3, 4, TEXT("入场：推秤 -2；己方回合结束：己方所有随从获得冲锋") };
+
+		FTLWCardTableRow* Row = CardTable->FindRow<FTLWCardTableRow>(FName(ComplexSeed.Id), TEXT("seed(complex)"), false);
+		if (Row == nullptr)
+		{
+			FTLWCardTableRow NewRow;
+			NewRow.CardId = ComplexSeed.Id;
+			NewRow.DisplayName = ComplexSeed.DisplayName;
+			NewRow.Category = ETLWCardCategory::Minion;
+			NewRow.bStarter = false;
+			NewRow.Cost = ComplexSeed.Cost;
+			NewRow.Minion.Attack = ComplexSeed.Attack;
+			NewRow.Minion.Health = ComplexSeed.Health;
+			NewRow.RulesText = ComplexSeed.RulesText;
+			CardTable->AddRow(FName(ComplexSeed.Id), NewRow);
+			Row = CardTable->FindRow<FTLWCardTableRow>(FName(ComplexSeed.Id), TEXT("seed(complex)"), false);
+		}
+		else
+		{
+			Row->RulesText = ComplexSeed.RulesText;
+		}
+
+		Row->ExtraEffects.Reset();
+
+		// 效果 1：入场推秤 -2（负值 = 推向对面）
+		{
+			FTLWCardEffect Effect;
+			Effect.Kind = ETLWCardEffectKind::PushScale;
+			Effect.Magnitude = -2;
+			Effect.TargetScope = ETLWEffectTargetScope::None;
+			Effect.Trigger = ETLWCardTrigger::None;
+			Row->ExtraEffects.Add(Effect);
+		}
+
+		// 效果 2：己方回合结束时，己方所有随从获得冲锋
+		{
+			FTLWCardEffect Effect;
+			Effect.Kind = ETLWCardEffectKind::GrantCharge;
+			Effect.Magnitude = 0;
+			Effect.TargetScope = ETLWEffectTargetScope::AllFriendlyMinions;
+			Effect.Trigger = ETLWCardTrigger::OwnerTurnEnd;
+			Row->ExtraEffects.Add(Effect);
+		}
 	}
 
 	// 结构自洽性闸门：随从不能要求玩家选目标、法术必须真有效果
@@ -195,21 +349,46 @@ bool FTLWEditorSeedTables::RunTest(const FString& Parameters)
 	}
 	TestEqual(TEXT("27 行全部通过结构校验"), InvalidRows, 0);
 
-	TestEqual(TEXT("卡表 27 行"), CardTable->GetRowNames().Num(), 27);
-	TestEqual(TEXT("随从 21 张"), MinionCount, 21);
-	TestEqual(TEXT("法术 6 张"), SpellCount, 6);
-	TestEqual(TEXT("起始牌组标记 12 张"), StarterCount, 12);
+	// 追加模式下计数以表为准（不是本次新增的数量）
+	int32 TotalMinions = 0;
+	int32 TotalSpells = 0;
+	int32 TotalStarters = 0;
+	for (const FName& RowName : CardTable->GetRowNames())
+	{
+		const FTLWCardTableRow* Row = CardTable->FindRow<FTLWCardTableRow>(RowName, TEXT("Seed(count)"), false);
+		if (Row == nullptr)
+		{
+			continue;
+		}
+		TotalMinions += Row->IsMinion() ? 1 : 0;
+		TotalSpells += Row->IsSpell() ? 1 : 0;
+		TotalStarters += Row->bStarter ? 1 : 0;
+	}
+
+	AddInfo(FString::Printf(TEXT("DT_Cards 现状：%d 行（随从 %d / 法术 %d / 初始牌 %d / 奖励卡 %d），本次新增 随从 %d + 法术 %d"),
+		CardTable->GetRowNames().Num(), TotalMinions, TotalSpells, TotalStarters,
+		CardTable->GetRowNames().Num() - TotalStarters, MinionCount, SpellCount));
+
+	TestTrue(TEXT("卡表至少 27 行"), CardTable->GetRowNames().Num() >= 27);
+	TestEqual(TEXT("随从 + 法术 = 总行数"), TotalMinions + TotalSpells, CardTable->GetRowNames().Num());
+	TestTrue(TEXT("初始牌 12 张（起始牌组）"), TotalStarters == 12);
+	TestTrue(TEXT("奖励卡（非初始牌）数量 > 0"), (CardTable->GetRowNames().Num() - TotalStarters) > 0);
 	CardPackage->MarkPackageDirty();
 	TestTrue(TEXT("卡表存盘成功"), SaveTable(CardPackage, CardTable, CardPackageName));
 
-	// —— 人格表 ——
-	UPackage* OpponentPackage = CreatePackage(OpponentPackageName);
-	UDataTable* OpponentTable = NewObject<UDataTable>(OpponentPackage, TEXT("DT_Opponents"), RF_Public | RF_Standalone);
-	if (!TestNotNull(TEXT("人格表对象创建成功"), OpponentTable))
+	// —— 人格表（追加模式：不动已有行，避免覆盖 RewardKinds）——
+	UDataTable* OpponentTable = LoadObject<UDataTable>(nullptr, TEXT("/Game/Data/DT_Opponents.DT_Opponents"));
+	if (OpponentTable == nullptr)
+	{
+		UPackage* NewOpponentPackage = CreatePackage(OpponentPackageName);
+		OpponentTable = NewObject<UDataTable>(NewOpponentPackage, TEXT("DT_Opponents"), RF_Public | RF_Standalone);
+		OpponentTable->RowStruct = FTLWOpponentTableRow::StaticStruct();
+	}
+	if (!TestNotNull(TEXT("人格表对象就绪"), OpponentTable))
 	{
 		return false;
 	}
-	OpponentTable->RowStruct = FTLWOpponentTableRow::StaticStruct();
+	UPackage* OpponentPackage = OpponentTable->GetOutermost();
 
 	FTLWOpponentTableRow Accountant;
 	Accountant.MatchOrder = 1;
@@ -225,7 +404,10 @@ bool FTLWEditorSeedTables::RunTest(const FString& Parameters)
 	Accountant.Aggression = 0.5f;
 	Accountant.EmptyLanePreference = 0.5f;
 	Accountant.BlockPreference = 0.5f;
-	OpponentTable->AddRow(TEXT("Accountant"), Accountant);
+	if (OpponentTable->FindRow<FTLWOpponentTableRow>(TEXT("Accountant"), TEXT("seed"), false) == nullptr)
+	{
+		OpponentTable->AddRow(TEXT("Accountant"), Accountant);
+	}
 
 	FTLWOpponentTableRow Butcher;
 	Butcher.MatchOrder = 2;
@@ -241,7 +423,10 @@ bool FTLWEditorSeedTables::RunTest(const FString& Parameters)
 	Butcher.Aggression = 0.9f;
 	Butcher.EmptyLanePreference = 0.9f;
 	Butcher.BlockPreference = 0.2f;
-	OpponentTable->AddRow(TEXT("Butcher"), Butcher);
+	if (OpponentTable->FindRow<FTLWOpponentTableRow>(TEXT("Butcher"), TEXT("seed"), false) == nullptr)
+	{
+		OpponentTable->AddRow(TEXT("Butcher"), Butcher);
+	}
 
 	FTLWOpponentTableRow Dealer;
 	Dealer.MatchOrder = 3;
@@ -257,34 +442,19 @@ bool FTLWEditorSeedTables::RunTest(const FString& Parameters)
 	Dealer.Aggression = 0.3f;
 	Dealer.EmptyLanePreference = 0.2f;
 	Dealer.BlockPreference = 0.9f;
-	OpponentTable->AddRow(TEXT("Dealer"), Dealer);
+	if (OpponentTable->FindRow<FTLWOpponentTableRow>(TEXT("Dealer"), TEXT("seed"), false) == nullptr)
+	{
+		OpponentTable->AddRow(TEXT("Dealer"), Dealer);
+	}
 
-	TestEqual(TEXT("人格表 3 行"), OpponentTable->GetRowNames().Num(), 3);
+	TestTrue(TEXT("人格表至少 3 行"), OpponentTable->GetRowNames().Num() >= 3);
 	OpponentPackage->MarkPackageDirty();
 	TestTrue(TEXT("人格表存盘成功"), SaveTable(OpponentPackage, OpponentTable, OpponentPackageName));
 
-	// —— 奖励池表 ——
-	UPackage* RewardPackage = CreatePackage(RewardPackageName);
-	UDataTable* RewardTable = NewObject<UDataTable>(RewardPackage, TEXT("DT_Rewards"), RF_Public | RF_Standalone);
-	if (!TestNotNull(TEXT("奖励表对象创建成功"), RewardTable))
-	{
-		return false;
-	}
-	RewardTable->RowStruct = FTLWRewardTableRow::StaticStruct();
-
-	for (const TCHAR* RewardId : { TEXT("Swordsman"), TEXT("ShieldGuard"), TEXT("Outlaw"), TEXT("FireOil"), TEXT("WarBanner"), TEXT("OldGambler") })
-	{
-		FTLWRewardTableRow Row;
-		Row.CardId = RewardId;
-		RewardTable->AddRow(FName(RewardId), Row);
-	}
-	TestEqual(TEXT("奖励表 6 行"), RewardTable->GetRowNames().Num(), 6);
-	RewardPackage->MarkPackageDirty();
-	TestTrue(TEXT("奖励表存盘成功"), SaveTable(RewardPackage, RewardTable, RewardPackageName));
+	// 奖励池不再单独建表：DT_Cards 里 bStarter == false 的卡就是奖励池
 
 	TestTrue(TEXT("DT_Cards 已落盘"), IFileManager::Get().FileExists(*PackageFile(CardPackageName)));
 	TestTrue(TEXT("DT_Opponents 已落盘"), IFileManager::Get().FileExists(*PackageFile(OpponentPackageName)));
-	TestTrue(TEXT("DT_Rewards 已落盘"), IFileManager::Get().FileExists(*PackageFile(RewardPackageName)));
 
 	return true;
 }

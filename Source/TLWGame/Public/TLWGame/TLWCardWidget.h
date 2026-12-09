@@ -85,6 +85,10 @@ public:
 	UFUNCTION(BlueprintPure, Category = "TLW|Card")
 	bool IsClickable() const { return bClickable; }
 
+	/** 剩余攻击次数：填 N 个「●」，0 则清空（用于「本回合还能攻击几次」） */
+	UFUNCTION(BlueprintCallable, Category = "TLW|Card")
+	void SetAttackCount(int32 Remaining, int32 MaxCount = 1);
+
 	/** 选中态：略微放大 + 变绿（牌堆的选牌模式用） */
 	UFUNCTION(BlueprintCallable, Category = "TLW|Card")
 	void SetSelected(bool bInSelected);
@@ -120,6 +124,10 @@ protected:
 	/** 卡面底框：受击闪红改它的颜色 */
 	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "TLW|Card")
 	TObjectPtr<UBorder> CardFrame;
+
+	/** 剩余攻击次数（● × N），WBP_Card 里叫 AttackCount */
+	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "TLW|Card")
+	TObjectPtr<UTextBlock> AttackCount;
 
 private:
 	void ApplyText(UTextBlock* Target, const FText& Text) const;

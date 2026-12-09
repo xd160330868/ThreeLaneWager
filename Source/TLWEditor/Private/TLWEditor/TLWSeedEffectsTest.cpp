@@ -84,6 +84,53 @@ namespace
 	}
 }
 
+namespace
+{
+	/** 两个属性各一个 modifier 的 GE（GE_Card_HealthBuff 用：Health + MaxHealth） */
+	bool SaveTwoModifierEffectAsset(const TCHAR* AssetName, const TCHAR* PackageName,
+		const FGameplayAttribute& AttributeA, const FGameplayAttribute& AttributeB)
+	{
+		const FString FileName = FPackageName::LongPackageNameToFilename(PackageName, FPackageName::GetAssetPackageExtension());
+
+		if (const UGameplayEffect* Existing = LoadObject<UGameplayEffect>(nullptr, *FString::Printf(TEXT("%s.%s"), PackageName, AssetName)))
+		{
+			if (Existing->Modifiers.Num() >= 2)
+			{
+				UE_LOG(LogTemp, Display, TEXT("TLWSeedEffects: %s 已存在（2 modifiers），跳过"), AssetName);
+				return true;
+			}
+		}
+
+		UPackage* Package = CreatePackage(PackageName);
+		UGameplayEffect* Effect = NewObject<UGameplayEffect>(Package, AssetName, RF_Public | RF_Standalone);
+		if (Effect == nullptr)
+		{
+			return false;
+		}
+
+		Effect->DurationPolicy = EGameplayEffectDurationType::Instant;
+
+		for (const FGameplayAttribute& Attribute : { AttributeA, AttributeB })
+		{
+			FSetByCallerFloat SetByCaller;
+			SetByCaller.DataTag = TLWTag::Data_Magnitude;
+
+			FGameplayModifierInfo Modifier;
+			Modifier.Attribute = Attribute;
+			Modifier.ModifierOp = EGameplayModOp::Additive;
+			Modifier.ModifierMagnitude = FGameplayEffectModifierMagnitude(SetByCaller);
+			Effect->Modifiers.Add(Modifier);
+		}
+
+		Package->MarkPackageDirty();
+
+		FSavePackageArgs SaveArgs;
+		SaveArgs.TopLevelFlags = RF_Public | RF_Standalone;
+		SaveArgs.SaveFlags = SAVE_None;
+		return UPackage::SavePackage(Package, Effect, *FileName, SaveArgs);
+	}
+}
+
 bool FTLWEditorSeedEffects::RunTest(const FString& Parameters)
 {
 	TestTrue(TEXT("Data.Magnitude 标签已注册"), TLWTag::Data_Magnitude.GetTag().IsValid());
@@ -97,7 +144,11 @@ bool FTLWEditorSeedEffects::RunTest(const FString& Parameters)
 	TestTrue(TEXT("GE_Card_Damage 生成并落盘"), SaveEffectAsset(
 		TEXT("GE_Card_Damage"), TEXT("/Game/Data/Effects/GE_Card_Damage"), UTLWCardAttributeSet::GetIncomingDamageAttribute()));
 
-	for (const TCHAR* Asset : { TEXT("GE_Card_AttackBuff"), TEXT("GE_Card_Shield"), TEXT("GE_Card_Damage") })
+	TestTrue(TEXT("GE_Card_HealthBuff 生成并落盘（Health + MaxHealth 双 modifier）"), SaveTwoModifierEffectAsset(
+		TEXT("GE_Card_HealthBuff"), TEXT("/Game/Data/Effects/GE_Card_HealthBuff"),
+		UTLWCardAttributeSet::GetHealthAttribute(), UTLWCardAttributeSet::GetMaxHealthAttribute()));
+
+	for (const TCHAR* Asset : { TEXT("GE_Card_AttackBuff"), TEXT("GE_Card_Shield"), TEXT("GE_Card_Damage"), TEXT("GE_Card_HealthBuff") })
 	{
 		const FString FileName = FPackageName::LongPackageNameToFilename(
 			*FString::Printf(TEXT("/Game/Data/Effects/%s"), Asset), FPackageName::GetAssetPackageExtension());

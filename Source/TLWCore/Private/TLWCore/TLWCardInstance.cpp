@@ -62,5 +62,28 @@ bool FCardInstance::IsPlayable() const { return Stats.IsValid(); }
 		// 冲锋牌进场当回合就能攻击，其余要等下一个自己的回合（第 4 节：冲锋）
 		bSummoningSick = !Definition.bCharge;
 		bHasAttackedThisTurn = false;
+		AttacksUsedThisTurn = 0;
+		AttacksPerTurn = FMath::Max(1, Definition.AttacksPerTurn);
+	}
+
+	bool FCardInstance::CanAttackNow() const
+{
+	return IsAlive() && !bSummoningSick && AttacksUsedThisTurn < AttacksPerTurn;
+}
+
+void FCardInstance::AddHealth(int32 Amount)
+	{
+		if (Stats.IsValid())
+		{
+			Stats->AddHealth(Amount);
+		}
+	}
+
+	void FCardInstance::Heal(int32 Amount)
+	{
+		if (Stats.IsValid())
+		{
+			Stats->Heal(Amount);
+		}
 	}
 }

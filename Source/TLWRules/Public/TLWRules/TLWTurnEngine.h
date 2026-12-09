@@ -42,6 +42,12 @@ namespace TLW
 		void BeginTurnFor(EFaction Side, bool bDrawCard = true);
 		/** 回合开始类效果（第 4 节第 1 步）：遍历己方场上带 ETriggerKind 的牌逐个触发 */
 		void TriggerTurnStartEffects(EFaction Side);
+
+		/** 回合结束类效果：例如「结束时让己方所有随从获得冲锋」 */
+		void TriggerTurnEndEffects(EFaction Side);
+
+		/** 按触发时机扫场上己方卡 */
+		void TriggerEffects(EFaction Side, ETriggerKind TriggerKind);
 		FAttackPhaseResult PerformAttackPhase(EFaction Side);
 		void CleanupPhase();
 		void CheckMatchEnd();

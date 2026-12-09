@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "TLWContent/TLWSaveData.h"
+#include "TLWCore/TLWRewardTypes.h"
 
 namespace TLW
 {
@@ -38,11 +39,20 @@ namespace TLW
 
 		// —— 战后奖励（2 次三选一加牌 + 1 次删牌）——
 
-		static constexpr int32 AddRewardCount = 2;
 		static constexpr int32 RewardChoiceCount = 3;
+		/** 对手没配奖励时的默认组成：两张卡 + 一次删牌 */
+		static int32 DefaultAddRewardCount() { return 2; }
 
-		/** 本场胜利后发奖：从奖励池里抽 6 张当两次三选一的备选 */
-		void GrantPostMatchRewards(const TArray<FName>& RewardPool, int32 InSeed);
+		/** 本场胜利后发奖：奖励组成来自对手数据，卡牌备选从奖励池里抽 */
+		void GrantPostMatchRewards(const TArray<FRewardGrant>& Grants, const TArray<FName>& RewardPool, int32 InSeed);
+
+		/** 奖励条目数（=界面按钮数）与每条的类别/是否已用 */
+		int32 GetPendingRewardCount() const;
+		ERewardKind GetPendingRewardKind(int32 ItemIndex) const;
+		bool IsPendingRewardUsed(int32 ItemIndex) const;
+
+		/** 第 ItemIndex 条「加牌」奖励对应第几次三选一（不是加牌时返回 INDEX_NONE） */
+		int32 GetAddOfferIndexForItem(int32 ItemIndex) const;
 
 		bool HasPendingRewards() const;
 		int32 GetAddRewardsRemaining() const;
@@ -73,10 +83,11 @@ namespace TLW
 		TArray<FName> PlayerDeck;
 		TArray<FName> TakenRewards;
 
-		int32 AddRewardsRemaining = 0;
-		int32 RemoveRewardsRemaining = 0;
-		/** 展平存放：AddRewardCount × RewardChoiceCount */
+		/** 本轮待领奖励（来自对手配置）；Used 与之一一对应 */
+		TArray<ERewardKind> PendingRewards;
+		TArray<bool> PendingRewardsUsed;
+
+		/** 每次「加牌」奖励的三张备选，按出现顺序展平 */
 		TArray<FName> AddRewardOffers;
-		TArray<bool> AddRewardConsumed;
 	};
 }

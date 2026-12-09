@@ -27,6 +27,17 @@ TLW::FOpponentProfile FTLWOpponentTableRow::ToOpponentProfile() const
 	Profile.Rule = ToCoreOpponentRule(RuleId);
 	Profile.DeckCardIds = DeckCardIds;
 
+	for (const FName& RewardName : RewardKinds)
+	{
+		TLW::ERewardKind Kind = TLW::ERewardKind::AddCard;
+		if (TLW::ParseRewardKind(RewardName, Kind))
+		{
+			TLW::FRewardGrant Grant;
+			Grant.Kind = Kind;
+			Profile.Rewards.Add(Grant);
+		}
+	}
+
 	Profile.AiWeights.Aggression = Aggression;
 	Profile.AiWeights.EmptyLanePreference = EmptyLanePreference;
 	Profile.AiWeights.BlockPreference = BlockPreference;

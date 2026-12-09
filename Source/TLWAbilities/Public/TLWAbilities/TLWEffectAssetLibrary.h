@@ -27,6 +27,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "TLW|Effect")
 	static bool ApplyDamage(UAbilitySystemComponent* Source, UAbilitySystemComponent* Target, float Magnitude);
 
+	/** 永久 +生命：GE 同时修改 Health 与 MaxHealth（两张属性各一个 modifier） */
+	UFUNCTION(BlueprintCallable, Category = "TLW|Effect")
+	static bool ApplyHealthBuff(UAbilitySystemComponent* Source, UAbilitySystemComponent* Target, float Magnitude);
+
 	/** 资产是否已就位（测试与启动自检用） */
 	UFUNCTION(BlueprintCallable, Category = "TLW|Effect")
 	static bool HasEffectAssets();

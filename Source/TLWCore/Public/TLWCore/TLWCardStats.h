@@ -35,6 +35,12 @@ namespace TLW
 
 		virtual void AddAttack(int32 Amount) = 0;
 		virtual void AddShield(int32 Amount) = 0;
+
+		/** 永久 +生命：当前生命与生命上限同时增加 */
+		virtual void AddHealth(int32 Amount) = 0;
+
+		/** 治疗：当前生命最多恢复到上限（在这里钳制，不允许超上限） */
+		virtual void Heal(int32 Amount) = 0;
 	};
 
 	/** 内存实现：规则逻辑测试与 AI 推演用，不涉及 UObject。 */
@@ -50,6 +56,8 @@ namespace TLW
 		virtual FDamageOutcome ApplyDamage(int32 Amount) override;
 		virtual void AddAttack(int32 Amount) override;
 		virtual void AddShield(int32 Amount) override;
+		virtual void AddHealth(int32 Amount) override;
+		virtual void Heal(int32 Amount) override;
 
 	private:
 		int32 Attack = 0;

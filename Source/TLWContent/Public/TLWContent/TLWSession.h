@@ -43,6 +43,9 @@ namespace TLW
 		/** 对手方攻击阶段 */
 		FAttackPhaseResult OpponentAttack;
 
+		/** 玩家新回合开场：每格还剩几次攻击（演出到「回到你的回合」时按这个点亮 ●） */
+		TArray<int32> PlayerAttackDotsAfter;
+
 		/** 玩家新回合开场：抽了几张、能量、回合数 */
 		int32 PlayerDrawnCards = 0;
 		int32 PlayerEnergyAfter = 0;
@@ -74,6 +77,12 @@ namespace TLW
 
 		/** 本场胜利后发奖（结算胜利时自动调用） */
 		void GrantRewardsIfWon();
+
+		/** 奖励条目（=界面按钮）：数量、类别、是否已用 */
+		int32 GetPendingRewardCount() const;
+		ERewardKind GetPendingRewardKind(int32 ItemIndex) const;
+		bool IsPendingRewardUsed(int32 ItemIndex) const;
+		int32 GetAddOfferIndexForItem(int32 ItemIndex) const;
 
 		bool HasPendingRewards() const;
 		int32 GetAddRewardsRemaining() const;

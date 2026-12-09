@@ -6,13 +6,22 @@
 #include "Components/CanvasPanelSlot.h"
 #include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
+#include "Components/ScrollBox.h"
 #include "Components/Spacer.h"
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
 #include "TLWGame/TLWCardWidget.h"
 
-// —————————————————————— 一级：奖励列表 ——————————————————————
+// —————————————————————— 一级：奖励列表（按钮由数据生成） ——————————————————————
+
+void UTLWRewardItemEntry::HandleClicked()
+{
+	if (UTLWRewardWidget* Widget = Owner.Get())
+	{
+		Widget->OnItemChosen.Broadcast(ItemIndex);
+	}
+}
 
 TSharedRef<SWidget> UTLWRewardWidget::RebuildWidget()
 {
@@ -27,9 +36,9 @@ void UTLWRewardWidget::EnsureLayout()
 		return;
 	}
 
-	if (OfferButton0 == nullptr || ContinueButton == nullptr)
+	// 缺控件才自建；根不是画布时先包一层
+	if (RewardBox == nullptr || ContinueButton == nullptr)
 	{
-		// WBP 里缺控件时自建；根不是 CanvasPanel 就先包一层，保证一定画得出来
 		if (WidgetTree->RootWidget != nullptr && !WidgetTree->RootWidget->IsA(UCanvasPanel::StaticClass()))
 		{
 			UWidget* OldRoot = WidgetTree->RootWidget;
@@ -51,47 +60,35 @@ void UTLWRewardWidget::EnsureLayout()
 				ColumnSlot->SetOffsets(FMargin(0.0f, 0.0f, 520.0f, 420.0f));
 			}
 
-			auto MakeButton = [this, Column](const FName& Name, const FText& Label)
+			if (RewardBox == nullptr)
 			{
-				UButton* Button = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), Name);
-				UTextBlock* Text = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
-				Text->SetText(Label);
-				Text->SetJustification(ETextJustify::Center);
-				FSlateFontInfo Font = Text->GetFont();
-				Font.Size = 24;
-				Text->SetFont(Font);
-				Button->AddChild(Text);
-				if (UVerticalBoxSlot* BoxSlot = Column->AddChildToVerticalBox(Button))
+				RewardBox = WidgetTree->ConstructWidget<UScrollBox>(UScrollBox::StaticClass(), TEXT("RewardBox"));
+				if (UVerticalBoxSlot* BoxSlot = Column->AddChildToVerticalBox(RewardBox))
 				{
-					BoxSlot->SetHorizontalAlignment(HAlign_Center);
-					BoxSlot->SetPadding(FMargin(0.0f, 8.0f));
+					BoxSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+					BoxSlot->SetPadding(FMargin(0.0f, 10.0f));
 				}
-				return Button;
-			};
+			}
 
-			if (OfferButton0 == nullptr) { OfferButton0 = MakeButton(TEXT("OfferButton0"), FText::FromString(TEXT("卡牌奖励 1"))); }
-			if (OfferButton1 == nullptr) { OfferButton1 = MakeButton(TEXT("OfferButton1"), FText::FromString(TEXT("卡牌奖励 2"))); }
-			if (RemoveButton == nullptr) { RemoveButton = MakeButton(TEXT("RemoveButton"), FText::FromString(TEXT("删除一张牌"))); }
-			if (ContinueButton == nullptr) { ContinueButton = MakeButton(TEXT("ContinueButton"), FText::FromString(TEXT("继续"))); }
+			if (ContinueButton == nullptr)
+			{
+				ContinueButton = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("ContinueButton"));
+				UTextBlock* Label = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
+				Label->SetText(FText::FromString(TEXT("继续")));
+				Label->SetJustification(ETextJustify::Center);
+				FSlateFontInfo Font = Label->GetFont();
+				Font.Size = 26;
+				Label->SetFont(Font);
+				ContinueButton->AddChild(Label);
+				if (UVerticalBoxSlot* ButtonSlot = Column->AddChildToVerticalBox(ContinueButton))
+				{
+					ButtonSlot->SetHorizontalAlignment(HAlign_Center);
+					ButtonSlot->SetPadding(FMargin(0.0f, 10.0f));
+				}
+			}
 		}
 	}
 
-	// 绑定（幂等）
-	if (OfferButton0 != nullptr)
-	{
-		OfferButton0->OnClicked.RemoveDynamic(this, &UTLWRewardWidget::HandleOfferButton0);
-		OfferButton0->OnClicked.AddDynamic(this, &UTLWRewardWidget::HandleOfferButton0);
-	}
-	if (OfferButton1 != nullptr)
-	{
-		OfferButton1->OnClicked.RemoveDynamic(this, &UTLWRewardWidget::HandleOfferButton1);
-		OfferButton1->OnClicked.AddDynamic(this, &UTLWRewardWidget::HandleOfferButton1);
-	}
-	if (RemoveButton != nullptr)
-	{
-		RemoveButton->OnClicked.RemoveDynamic(this, &UTLWRewardWidget::HandleRemoveButton);
-		RemoveButton->OnClicked.AddDynamic(this, &UTLWRewardWidget::HandleRemoveButton);
-	}
 	if (ContinueButton != nullptr)
 	{
 		ContinueButton->OnClicked.RemoveDynamic(this, &UTLWRewardWidget::HandleContinueClicked);
@@ -105,35 +102,58 @@ void UTLWRewardWidget::ShowReward(const FTLWRewardView& View)
 {
 	CachedView = View;
 	EnsureLayout();
-	RefreshState();
+
+	if (RewardText != nullptr)
+	{
+		RewardText->SetText(View.Title);
+	}
+
+	if (RewardBox == nullptr)
+	{
+		return;
+	}
+
+	// 按条目重建按钮：数量、文字、可用状态全部来自数据
+	if (ItemColumn == nullptr || ItemColumn->GetParent() != RewardBox)
+	{
+		RewardBox->ClearChildren();
+		ItemColumn = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("RewardItemColumn"));
+		RewardBox->AddChild(ItemColumn);
+	}
+
+	ItemColumn->ClearChildren();
+	ItemEntries.Reset();
+
+	for (const FTLWRewardItem& Item : View.Items)
+	{
+		UButton* Button = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass());
+		UTextBlock* Label = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
+		Label->SetText(Item.Label);
+		Label->SetJustification(ETextJustify::Center);
+		FSlateFontInfo Font = Label->GetFont();
+		Font.Size = 24;
+		Label->SetFont(Font);
+		Button->AddChild(Label);
+		Button->SetIsEnabled(!Item.bUsed);
+
+		// 上下各留 10，按钮之间不黏在一起
+		if (UVerticalBoxSlot* ButtonSlot = ItemColumn->AddChildToVerticalBox(Button))
+		{
+			ButtonSlot->SetPadding(FMargin(0.0f, 10.0f));
+		}
+
+		UTLWRewardItemEntry* Entry = NewObject<UTLWRewardItemEntry>(this);
+		Entry->ItemIndex = Item.ItemIndex;
+		Entry->Owner = this;
+		ItemEntries.Add(Entry);
+		Button->OnClicked.AddDynamic(Entry, &UTLWRewardItemEntry::HandleClicked);
+	}
 }
 
-void UTLWRewardWidget::RefreshState()
+void UTLWRewardWidget::HandleContinueClicked()
 {
-	UTextBlock* Title = RewardText != nullptr ? RewardText.Get() : TitleText.Get();
-	if (Title != nullptr)
-	{
-		Title->SetText(CachedView.Title);
-	}
-
-	if (OfferButton0 != nullptr)
-	{
-		OfferButton0->SetIsEnabled(!CachedView.OfferUsed.IsValidIndex(0) ? true : !CachedView.OfferUsed[0]);
-	}
-	if (OfferButton1 != nullptr)
-	{
-		OfferButton1->SetIsEnabled(!CachedView.OfferUsed.IsValidIndex(1) ? true : !CachedView.OfferUsed[1]);
-	}
-	if (RemoveButton != nullptr)
-	{
-		RemoveButton->SetIsEnabled(CachedView.RemoveRemaining > 0);
-	}
+	OnContinueRequested.Broadcast();
 }
-
-void UTLWRewardWidget::HandleOfferButton0() { OnOpenCards.Broadcast(0); }
-void UTLWRewardWidget::HandleOfferButton1() { OnOpenCards.Broadcast(1); }
-void UTLWRewardWidget::HandleRemoveButton() { OnOpenRemove.Broadcast(); }
-void UTLWRewardWidget::HandleContinueClicked() { OnContinueRequested.Broadcast(); }
 
 // —————————————————————— 二级：三选一 ——————————————————————
 
@@ -167,12 +187,11 @@ void UTLWSelectRewardWidget::EnsureLayout()
 		return;
 	}
 
-	// WBP 里真实挂在树上的那个优先（同名的幽灵控件绑上了也画不出来）
-	if (RewardSelectBox != nullptr)
+	if (CardRow == nullptr && RewardSelectBox != nullptr)
 	{
 		CardRow = RewardSelectBox;
 	}
-	if (DenyButton != nullptr)
+	if (BackButton == nullptr && DenyButton != nullptr)
 	{
 		BackButton = DenyButton;
 	}
@@ -194,37 +213,16 @@ void UTLWSelectRewardWidget::EnsureLayout()
 
 			TitleText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("TitleText"));
 			TitleText->SetJustification(ETextJustify::Center);
+			if (UVerticalBoxSlot* TitleSlot = Column->AddChildToVerticalBox(TitleText))
 			{
-				FSlateFontInfo Font = TitleText->GetFont();
-				Font.Size = 32;
-				TitleText->SetFont(Font);
-			}
-			if (UVerticalBoxSlot* BoxSlot = Column->AddChildToVerticalBox(TitleText))
-			{
-				BoxSlot->SetHorizontalAlignment(HAlign_Center);
-				BoxSlot->SetPadding(FMargin(0.0f, 6.0f));
+				TitleSlot->SetHorizontalAlignment(HAlign_Center);
+				TitleSlot->SetPadding(FMargin(0.0f, 6.0f));
 			}
 
 			CardRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("CardRow"));
-			if (UVerticalBoxSlot* BoxSlot = Column->AddChildToVerticalBox(CardRow))
+			if (UVerticalBoxSlot* RowSlot = Column->AddChildToVerticalBox(CardRow))
 			{
-				BoxSlot->SetHorizontalAlignment(HAlign_Center);
-			}
-
-			BackButton = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("BackButton"));
-			UTextBlock* BackLabel = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
-			BackLabel->SetText(FText::FromString(TEXT("返回")));
-			BackLabel->SetJustification(ETextJustify::Center);
-			{
-				FSlateFontInfo Font = BackLabel->GetFont();
-				Font.Size = 20;
-				BackLabel->SetFont(Font);
-			}
-			BackButton->AddChild(BackLabel);
-			if (UVerticalBoxSlot* BoxSlot = Column->AddChildToVerticalBox(BackButton))
-			{
-				BoxSlot->SetHorizontalAlignment(HAlign_Center);
-				BoxSlot->SetPadding(FMargin(0.0f, 16.0f));
+				RowSlot->SetHorizontalAlignment(HAlign_Center);
 			}
 		}
 	}
@@ -261,16 +259,12 @@ void UTLWSelectRewardWidget::ShowCards(const FText& InTitle, const TArray<FTLWPi
 		return;
 	}
 
-	// 两端各放一个自动填充的空白，中间三张卡按 Auto 宽排 → 整组水平居中
-	auto AddSpacer = [this]()
+	// 两端填充 + 卡牌 Auto 宽 → 整组居中
+	USpacer* Left = WidgetTree->ConstructWidget<USpacer>(USpacer::StaticClass());
+	if (UHorizontalBoxSlot* LeftSlot = CardRow->AddChildToHorizontalBox(Left))
 	{
-		USpacer* Spacer = WidgetTree->ConstructWidget<USpacer>(USpacer::StaticClass());
-		if (UHorizontalBoxSlot* SpacerSlot = CardRow->AddChildToHorizontalBox(Spacer))
-		{
-			SpacerSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-		}
-	};
-	AddSpacer();
+		LeftSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+	}
 
 	for (int32 Index = 0; Index < Cards.Num(); ++Index)
 	{
@@ -287,7 +281,6 @@ void UTLWSelectRewardWidget::ShowCards(const FText& InTitle, const TArray<FTLWPi
 
 		if (UHorizontalBoxSlot* CardSlot = CardRow->AddChildToHorizontalBox(Card))
 		{
-			// 不参与拉伸（Auto 宽），卡与卡之间留固定间距
 			CardSlot->SetSize(FSlateChildSize(ESlateSizeRule::Automatic));
 			CardSlot->SetPadding(FMargin(36.0f, 12.0f));
 			CardSlot->SetHorizontalAlignment(HAlign_Center);
@@ -301,7 +294,11 @@ void UTLWSelectRewardWidget::ShowCards(const FText& InTitle, const TArray<FTLWPi
 		Card->OnCardClicked.AddDynamic(Entry, &UTLWSelectRewardEntry::HandleClicked);
 	}
 
-	AddSpacer();
+	USpacer* Right = WidgetTree->ConstructWidget<USpacer>(USpacer::StaticClass());
+	if (UHorizontalBoxSlot* RightSlot = CardRow->AddChildToHorizontalBox(Right))
+	{
+		RightSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+	}
 }
 
 void UTLWSelectRewardWidget::HandleBackClicked()
