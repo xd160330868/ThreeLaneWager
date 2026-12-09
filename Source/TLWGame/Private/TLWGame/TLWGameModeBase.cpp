@@ -52,23 +52,46 @@ void ATLWGameModeBase::BeginPlay()
 	Super::BeginPlay();
 
 #if !WITH_EDITOR
-	// 打包版固定窗口化：直接改 Slate 顶层窗口（GameUserSettings 的 ApplyResolutionSettings
-	// 在 Shipping 里不一定能改掉已经建好的全屏窗口，这里双管齐下）
-	if (FSlateApplication::IsInitialized())
 	{
-		if (TSharedPtr<SWindow> GameWindow = FSlateApplication::Get().GetActiveTopLevelWindow())
+		// 打包版固定窗口化：直接改 Slate 顶层窗口 + 写回 GameUserSettings。
+		// Shipping 没有日志，因此把过程写进 Saved/tlw_windowed.txt 方便排查。
+		FString Report;
+		if (UGameUserSettings* Probe = UGameUserSettings::GetGameUserSettings())
 		{
-			GameWindow->SetWindowMode(EWindowMode::Windowed);
-			GameWindow->Resize(FVector2D(1600.0, 900.0));
+			const FIntPoint Res = Probe->GetScreenResolution();
+			Report += FString::Printf(TEXT("before: mode=%d res=%dx%d\n"), static_cast<int32>(Probe->GetFullscreenMode()), Res.X, Res.Y);
 		}
-	}
 
-	if (UGameUserSettings* Settings = UGameUserSettings::GetGameUserSettings())
-	{
-		Settings->SetScreenResolution(FIntPoint(1600, 900));
-		Settings->SetFullscreenMode(EWindowMode::Windowed);
-		Settings->ApplySettings(false);
-		Settings->SaveSettings();
+		if (FSlateApplication::IsInitialized())
+		{
+			if (TSharedPtr<SWindow> GameWindow = FSlateApplication::Get().GetActiveTopLevelWindow())
+			{
+				Report += TEXT("slate window: found\n");
+				GameWindow->SetWindowMode(EWindowMode::Windowed);
+				GameWindow->Resize(FVector2D(1600.0, 900.0));
+			}
+			else
+			{
+				Report += TEXT("slate window: none\n");
+			}
+		}
+		else
+		{
+			Report += TEXT("slate: not initialized\n");
+		}
+
+		if (UGameUserSettings* Settings = UGameUserSettings::GetGameUserSettings())
+		{
+			Settings->SetScreenResolution(FIntPoint(1600, 900));
+			Settings->SetFullscreenMode(EWindowMode::Windowed);
+			Settings->ApplySettings(false);
+			Settings->SaveSettings();
+
+			const FIntPoint After = Settings->GetScreenResolution();
+			Report += FString::Printf(TEXT("after: mode=%d res=%dx%d\n"), static_cast<int32>(Settings->GetFullscreenMode()), After.X, After.Y);
+		}
+
+		FFileHelper::SaveStringToFile(Report, *FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("tlw_windowed.txt")));
 	}
 #endif
 
@@ -1775,9 +1798,4 @@ FText ATLWGameModeBase::GetOpponentRulesText() const
 {
 	const TLW::FOpponentProfile* Profile = const_cast<TLW::FSession&>(Session).GetCurrentOpponent();
 	return (Profile != nullptr) ? Profile->RulesText : FText::GetEmpty();
-}
-
-TLW::FSession& ATLWGameModeBase::GetSession()
-{
-	return Session;
 }
