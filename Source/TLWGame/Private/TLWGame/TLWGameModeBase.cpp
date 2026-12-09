@@ -1362,7 +1362,24 @@ void ATLWGameModeBase::HandlePauseReloadClicked()
 
 void ATLWGameModeBase::HandlePauseMainMenuClicked()
 {
-	UE_LOG(LogTemp, Warning, TEXT("TLW UI：返回主菜单尚未接入"));
+	// 先收起暂停界面（它在 Modal 层，不收起会盖住主菜单），再摆主界面
+	HidePauseMenu();
+
+	// 模态层可能还留着牌堆界面/奖励界面：一并清掉，避免回主界面后仍被挡住
+	if (UTLWUIStackSubsystem* Stack = GetUIStack())
+	{
+		Stack->PopLayer(ETLWUILayer::Popup);
+		Stack->PopLayer(ETLWUILayer::Modal);
+	}
+
+	// 演出还在播的话停下来：回到主界面后不应该继续打
+	if (BattleWidget != nullptr)
+	{
+		BattleWidget->CancelSequence();
+	}
+
+	ShowMainMenu();
+	UE_LOG(LogTemp, Display, TEXT("TLW UI：从暂停界面返回主菜单"));
 }
 
 void ATLWGameModeBase::HandlePileScreenClosed()

@@ -353,6 +353,13 @@ void UTLWBattleWidget::HandleSpeedButtonClicked()
 	SetSequenceSpeed(Next);
 }
 
+void UTLWBattleWidget::CancelSequence()
+{
+	SequenceEvents.Reset();
+	SequenceCursor = INDEX_NONE;
+	SequenceTimer = 0.0f;
+}
+
 void UTLWBattleWidget::SetSequenceSpeed(float InSpeed)
 {
 	const float PreviousSpeed = PlaybackSpeed;

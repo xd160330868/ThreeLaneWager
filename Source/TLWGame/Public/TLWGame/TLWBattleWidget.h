@@ -89,6 +89,9 @@ public:
 
 	/** 播放倍速 1…3（1 倍速 = 基准时长） */
 	UFUNCTION(BlueprintCallable, Category = "TLW|UI")
+	/** 中断当前演出（回主菜单等场景用）：清事件队列，不再触发「演出完毕」 */
+	void CancelSequence();
+
 	void SetSequenceSpeed(float InSpeed);
 
 	UFUNCTION(BlueprintPure, Category = "TLW|UI")
