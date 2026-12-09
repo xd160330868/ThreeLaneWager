@@ -23,3 +23,6 @@ Content/NewMap*.umap
 Content/NewMap*.uasset
 Content/__ExternalActors__/
 Content/__ExternalObjects__/
+
+# 打包产物
+Packaged/
