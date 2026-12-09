@@ -8,13 +8,12 @@ namespace TLW
 
 	FText FPickaxeRule::GetRulesText() const
 	{
-		return NSLOCTEXT("ThreeLaneWager", "PickaxeRule", "镐头：每第 3 个对手回合结束，摧毁你最强者（攻击+生命最高，并列取最左）。");
+		return NSLOCTEXT("ThreeLaneWager", "PickaxeRule", "镐头：每第 2 个对手回合结束，摧毁你最强者（攻击+生命最高，并列取最左）。");
 	}
 
 	void FPickaxeRule::OnOpponentTurnEnd(FCombatState& State, int32 OpponentTurnCount)
 	{
-		// 每第 3 个对手回合才触发：原来第 2 回合就白嫖一张牌，玩家没有翻盘窗口
-		if (OpponentTurnCount <= 0 || (OpponentTurnCount % 3) != 0)
+		if (OpponentTurnCount <= 0 || (OpponentTurnCount % 2) != 0)
 		{
 			return;
 		}
@@ -52,12 +51,13 @@ namespace TLW
 
 	FText FCutRule::GetRulesText() const
 	{
-		return NSLOCTEXT("ThreeLaneWager", "CutRule", "抽成：你的空路造成的刻度推动量翻倍。");
+		return NSLOCTEXT("ThreeLaneWager", "CutRule", "抽成：庄家的空路造成的刻度推动量翻倍。");
 	}
 
 	int32 FCutRule::ModifyEmptyLaneScalePush(const FCombatState& State, EFaction Attacker, int32 BasePush) const
 	{
-		if (Attacker != EFaction::Player || BasePush <= 0)
+// 只有庄家自己的空路翻倍：玩家的空路按原值推
+		if (Attacker != EFaction::Opponent || BasePush <= 0)
 		{
 			return BasePush;
 		}

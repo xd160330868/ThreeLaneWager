@@ -26,22 +26,29 @@ bool FTLWSeedOpponentRewards::RunTest(const FString& Parameters)
 	static const FString Context(TEXT("FTLWSeedOpponentRewards"));
 	bool bChanged = false;
 
+	// 第 1、2 场统一给「两张卡 + 一次删牌」；第 3 场保持表里已有配置。
+	// 这里按值覆盖（不是"有值就跳过"），否则改了种子也不会生效。
 	for (const FName& RowName : Table->GetRowNames())
 	{
 		FTLWOpponentTableRow* Row = Table->FindRow<FTLWOpponentTableRow>(RowName, Context, false);
-		if (Row == nullptr || Row->RewardKinds.Num() > 0)
+		if (Row == nullptr || Row->MatchOrder > 2)
 		{
 			continue;
 		}
 
-		Row->RewardKinds.Add(TEXT("AddCard"));
-		if (Row->MatchOrder >= 2)
+		TArray<FName> Wanted;
+		Wanted.Add(TEXT("AddCard"));
+		Wanted.Add(TEXT("AddCard"));
+		Wanted.Add(TEXT("RemoveCard"));
+
+		if (Row->RewardKinds == Wanted)
 		{
-			Row->RewardKinds.Add(TEXT("RemoveCard"));
+			continue;
 		}
 
+		Row->RewardKinds = Wanted;
 		bChanged = true;
-		AddInfo(FString::Printf(TEXT("%s 的 RewardKinds 已写入: %d 条"), *RowName.ToString(), Row->RewardKinds.Num()));
+		AddInfo(FString::Printf(TEXT("%s 的 RewardKinds 改写为 %d 条"), *RowName.ToString(), Row->RewardKinds.Num()));
 	}
 
 	if (!bChanged)

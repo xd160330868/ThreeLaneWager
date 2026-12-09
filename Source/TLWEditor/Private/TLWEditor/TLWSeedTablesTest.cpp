@@ -68,8 +68,8 @@ namespace
 		{ TEXT("LedgerApprentice"), TEXT("账房学徒"), 1, 1, 2, 0, false, false, ETLWCardTrigger::None, 0, TEXT("") },
 		{ TEXT("LedgerThug"),       TEXT("账房打手"), 2, 2, 2, 0, false, false, ETLWCardTrigger::None, 0, TEXT("") },
 		{ TEXT("Collector"),        TEXT("收款人"),   3, 2, 4, 0, false, false, ETLWCardTrigger::None, 0, TEXT("") },
-		{ TEXT("Cleaver"),          TEXT("屠刀"),     1, 2, 1, 0, false, false, ETLWCardTrigger::None, 0, TEXT("") },
-		{ TEXT("Bull"),             TEXT("蛮牛"),     2, 3, 2, 0, false, false, ETLWCardTrigger::None, 0, TEXT("") },
+		{ TEXT("Cleaver"),          TEXT("屠刀"),     1, 3, 1, 0, false, false, ETLWCardTrigger::None, 0, TEXT("") },
+		{ TEXT("Bull"),             TEXT("蛮牛"),     2, 4, 2, 0, false, false, ETLWCardTrigger::None, 0, TEXT("") },
 		{ TEXT("Hook"),             TEXT("挂钩"),     2, 2, 1, 0, true,  false, ETLWCardTrigger::None, 0, TEXT("冲锋") },
 		{ TEXT("IronLedger"),       TEXT("铁账"),     2, 1, 5, 0, false, false, ETLWCardTrigger::None, 0, TEXT("") },
 		{ TEXT("Tapper"),           TEXT("抽头"),     3, 2, 6, 0, false, false, ETLWCardTrigger::None, 0, TEXT("") },
@@ -226,8 +226,12 @@ bool FTLWEditorSeedTables::RunTest(const FString& Parameters)
 
 		if (FTLWCardTableRow* Existing = CardTable->FindRow<FTLWCardTableRow>(FName(Seed.Id), TEXT("seed"), false))
 		{
-			// 结构迁移：Keywords 列已删除，冲锋/被动改为效果条目，已有行也要补上
+			// 种子是数据源：已有行同步数值与效果（否则改种子不会生效，只能重建成新资产）
 			Existing->Effects = Row.Effects;
+			Existing->DisplayName = Row.DisplayName;
+			Existing->Cost = Row.Cost;
+			Existing->Minion = Row.Minion;
+			Existing->RulesText = Row.RulesText;
 			continue;
 		}
 		CardTable->AddRow(FName(Seed.Id), Row);
@@ -297,6 +301,10 @@ bool FTLWEditorSeedTables::RunTest(const FString& Parameters)
 		if (FTLWCardTableRow* Existing = CardTable->FindRow<FTLWCardTableRow>(FName(Seed.Id), TEXT("seed"), false))
 		{
 			Existing->Effects = Row.Effects;
+			Existing->DisplayName = Row.DisplayName;
+			Existing->Cost = Row.Cost;
+			Existing->Minion = Row.Minion;
+			Existing->RulesText = Row.RulesText;
 			continue;
 		}
 		CardTable->AddRow(FName(Seed.Id), Row);
@@ -496,7 +504,7 @@ bool FTLWEditorSeedTables::RunTest(const FString& Parameters)
 	Dealer.MatchOrder = 3;
 	Dealer.ProfileId = TEXT("Dealer");
 	Dealer.DisplayName = TEXT("庄家");
-	Dealer.RulesText = TEXT("抽成：你的空路造成的刻度推动量翻倍");
+	Dealer.RulesText = TEXT("抽成：庄家的空路造成的刻度推动量翻倍");
 	Dealer.OpeningScale = -2;
 	Dealer.EnergyPerTurn = 5;
 	Dealer.RuleId = TEXT("Cut");

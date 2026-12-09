@@ -68,6 +68,27 @@ bool FTLWSpec_Data_Assets::RunTest(const FString& Parameters)
 		TestTrue(TEXT("猎犬冲锋"), Hound->HasEffect(EEffectKind::GrantCharge));
 	}
 
+	// 前两场奖励 = 两张卡 + 一次删牌（数据表配置，代码里不该写死）
+	{
+		FOpponentProfile First;
+		FOpponentProfile Second;
+		if (TestTrue(TEXT("查得到第 1 场"), Library.FindOpponentProfile(TEXT("Accountant"), First)))
+		{
+			TestEqual(TEXT("第 1 场奖励 3 条"), First.Rewards.Num(), 3);
+		}
+		if (TestTrue(TEXT("查得到第 2 场"), Library.FindOpponentProfile(TEXT("Butcher"), Second)))
+		{
+			TestEqual(TEXT("第 2 场奖励 3 条"), Second.Rewards.Num(), 3);
+			if (Second.Rewards.Num() == 3)
+			{
+				TestTrue(TEXT("第 2 场：加牌 / 加牌 / 删牌"),
+					Second.Rewards[0].Kind == ERewardKind::AddCard
+					&& Second.Rewards[1].Kind == ERewardKind::AddCard
+					&& Second.Rewards[2].Kind == ERewardKind::RemoveCard);
+			}
+		}
+	}
+
 	FOpponentProfile Butcher;
 	if (TestTrue(TEXT("屠夫查得到"), Library.FindOpponentProfile(TEXT("Butcher"), Butcher)))
 	{

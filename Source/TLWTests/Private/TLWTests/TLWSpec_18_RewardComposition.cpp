@@ -36,30 +36,35 @@ namespace
 			Library.RewardPool.Add(CardId);
 		}
 
-		// 第 1 个对手：只给一张卡
+		// 奖励组成与 DT_Opponents 的现配置一致：前两场都是两张卡 + 一次删牌
+		auto AddStandardRewards = [](TLW::FOpponentProfile& Profile)
+		{
+			TLW::FRewardGrant AddA;
+			AddA.Kind = TLW::ERewardKind::AddCard;
+			Profile.Rewards.Add(AddA);
+
+			TLW::FRewardGrant AddB;
+			AddB.Kind = TLW::ERewardKind::AddCard;
+			Profile.Rewards.Add(AddB);
+
+			TLW::FRewardGrant Remove;
+			Remove.Kind = TLW::ERewardKind::RemoveCard;
+			Profile.Rewards.Add(Remove);
+		};
+
+		// 第 1 个对手：两张卡 + 一次删牌
 		TLW::FOpponentProfile First;
 		First.Id = TEXT("FirstBoss");
 		First.DisplayName = FText::FromString(TEXT("第一个对手"));
-		{
-			TLW::FRewardGrant Grant;
-			Grant.Kind = TLW::ERewardKind::AddCard;
-			First.Rewards.Add(Grant);
-		}
+		AddStandardRewards(First);
 		Library.OpponentProfiles.Add(First.Id, First);
 		Library.OpponentOrder.Add(First.Id);
 
-		// 第 2 个对手：一张卡 + 一次删牌
+		// 第 2 个对手：同样是两张卡 + 一次删牌
 		TLW::FOpponentProfile Second;
 		Second.Id = TEXT("SecondBoss");
 		Second.DisplayName = FText::FromString(TEXT("第二个对手"));
-		{
-			TLW::FRewardGrant Add;
-			Add.Kind = TLW::ERewardKind::AddCard;
-			Second.Rewards.Add(Add);
-			TLW::FRewardGrant Remove;
-			Remove.Kind = TLW::ERewardKind::RemoveCard;
-			Second.Rewards.Add(Remove);
-		}
+		AddStandardRewards(Second);
 		Library.OpponentProfiles.Add(Second.Id, Second);
 		Library.OpponentOrder.Add(Second.Id);
 
@@ -97,12 +102,14 @@ bool FTLWSpec_18_RewardComposition::RunTest(const FString& Parameters)
 		return false;
 	}
 
-	// —— 第 1 个对手：只给一张卡 ——
+	// —— 第 1 个对手：两张卡 + 一次删牌 ——
 	WinMatch(Session);
-	TestEqual(TEXT("第一个对手只给 1 条奖励"), Session.GetPendingRewardCount(), 1);
+	TestEqual(TEXT("第一个对手给 3 条奖励"), Session.GetPendingRewardCount(), 3);
 	TestTrue(TEXT("第 1 条是加牌"), Session.GetPendingRewardKind(0) == ERewardKind::AddCard);
-	TestEqual(TEXT("加牌奖励 1 次"), Session.GetAddRewardsRemaining(), 1);
-	TestEqual(TEXT("删牌奖励 0 次"), Session.GetRemoveRewardsRemaining(), 0);
+	TestTrue(TEXT("第 2 条是加牌"), Session.GetPendingRewardKind(1) == ERewardKind::AddCard);
+	TestTrue(TEXT("第 3 条是删牌"), Session.GetPendingRewardKind(2) == ERewardKind::RemoveCard);
+	TestEqual(TEXT("加牌奖励 2 次"), Session.GetAddRewardsRemaining(), 2);
+	TestEqual(TEXT("删牌奖励 1 次"), Session.GetRemoveRewardsRemaining(), 1);
 
 	TArray<FName> Offer;
 	Session.GetAddRewardOffer(0, Offer);
@@ -118,17 +125,24 @@ bool FTLWSpec_18_RewardComposition::RunTest(const FString& Parameters)
 		TestEqual(TEXT("三张备选互不相同"), Unique.Num(), Offer.Num());
 	}
 
-	// 领掉它，然后进下一场
+	// 三条奖励里先领一条：剩下两条仍在（另一次加牌 + 一次删牌）
 	TestTrue(TEXT("领到这张卡"), Session.TakeAddReward(0, 0));
-	TestFalse(TEXT("领完没有待领奖励"), Session.HasPendingRewards());
+	TestTrue(TEXT("还剩两条待领"), Session.HasPendingRewards());
+	TestEqual(TEXT("剩下加牌 1 次"), Session.GetAddRewardsRemaining(), 1);
+	TestEqual(TEXT("剩下删牌 1 次"), Session.GetRemoveRewardsRemaining(), 1);
+
+	// 点继续 = 放弃剩下的，进入下一场
+	Session.ClosePendingRewards();
+	TestFalse(TEXT("继续后没有待领奖励"), Session.HasPendingRewards());
 	TestTrue(TEXT("进入下一场"), Session.StartCurrentMatch());
 
-	// —— 第 2 个对手：一张卡 + 一次删牌 ——
+	// —— 第 2 个对手：同样是两张卡 + 一次删牌 ——
 	WinMatch(Session);
-	TestEqual(TEXT("第二个对手给 2 条奖励"), Session.GetPendingRewardCount(), 2);
+	TestEqual(TEXT("第二个对手也给 3 条奖励"), Session.GetPendingRewardCount(), 3);
 	TestTrue(TEXT("第 1 条是加牌"), Session.GetPendingRewardKind(0) == ERewardKind::AddCard);
-	TestTrue(TEXT("第 2 条是删牌"), Session.GetPendingRewardKind(1) == ERewardKind::RemoveCard);
-	TestEqual(TEXT("加牌奖励 1 次"), Session.GetAddRewardsRemaining(), 1);
+	TestTrue(TEXT("第 2 条是加牌"), Session.GetPendingRewardKind(1) == ERewardKind::AddCard);
+	TestTrue(TEXT("第 3 条是删牌"), Session.GetPendingRewardKind(2) == ERewardKind::RemoveCard);
+	TestEqual(TEXT("加牌奖励 2 次"), Session.GetAddRewardsRemaining(), 2);
 	TestEqual(TEXT("删牌奖励 1 次"), Session.GetRemoveRewardsRemaining(), 1);
 
 	// 存档往返：条目与已用状态都要一致
@@ -136,9 +150,9 @@ bool FTLWSpec_18_RewardComposition::RunTest(const FString& Parameters)
 	FSession Reloaded;
 	if (TestTrue(TEXT("读档成功"), Reloaded.RestoreFromSaveData(Library, Save)))
 	{
-		TestEqual(TEXT("读档后条目数一致"), Reloaded.GetPendingRewardCount(), 2);
-		TestTrue(TEXT("读档后第 2 条仍是删牌"), Reloaded.GetPendingRewardKind(1) == ERewardKind::RemoveCard);
-		TestEqual(TEXT("读档后加牌次数一致"), Reloaded.GetAddRewardsRemaining(), 1);
+		TestEqual(TEXT("读档后条目数一致"), Reloaded.GetPendingRewardCount(), 3);
+		TestTrue(TEXT("读档后第 3 条仍是删牌"), Reloaded.GetPendingRewardKind(2) == ERewardKind::RemoveCard);
+		TestEqual(TEXT("读档后加牌次数一致"), Reloaded.GetAddRewardsRemaining(), 2);
 	}
 
 	// —— 点「继续」后：没领的奖励作废，存档不再停在「选奖励」阶段 ——
