@@ -138,6 +138,10 @@ protected:
 	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "TLW|UI")
 	TObjectPtr<UVerticalBox> CardList;
 
+	/** 美术在 WBP_PileScreen 里建好的滚动框：牌一律塞进它，代码不再自建滚动区 */
+	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "TLW|UI")
+	TObjectPtr<UScrollBox> CardBox;
+
 	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "TLW|UI")
 	TObjectPtr<UScrollBox> CardScroll;
 

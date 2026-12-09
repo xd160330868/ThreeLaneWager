@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
+#include "TLWGame/TLWUIScreen.h"
 #include "TLWPauseMenuWidget.generated.h"
 
 class UButton;
@@ -10,7 +11,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnTLWPauseAction);
 
 /** 暂停界面：继续 / 读档 / 返回主菜单（本作只有自动存档，没有手动存档按钮）。 */
 UCLASS(Abstract)
-class TLWGAME_API UTLWPauseMenuWidget : public UUserWidget
+class TLWGAME_API UTLWPauseMenuWidget : public UTLWUIScreen
 {
 	GENERATED_BODY()
 

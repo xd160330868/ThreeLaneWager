@@ -6,6 +6,7 @@
 #include "Components/CanvasPanelSlot.h"
 #include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
+#include "Components/Spacer.h"
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
@@ -260,6 +261,17 @@ void UTLWSelectRewardWidget::ShowCards(const FText& InTitle, const TArray<FTLWPi
 		return;
 	}
 
+	// 两端各放一个自动填充的空白，中间三张卡按 Auto 宽排 → 整组水平居中
+	auto AddSpacer = [this]()
+	{
+		USpacer* Spacer = WidgetTree->ConstructWidget<USpacer>(USpacer::StaticClass());
+		if (UHorizontalBoxSlot* SpacerSlot = CardRow->AddChildToHorizontalBox(Spacer))
+		{
+			SpacerSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+		}
+	};
+	AddSpacer();
+
 	for (int32 Index = 0; Index < Cards.Num(); ++Index)
 	{
 		UTLWCardWidget* Card = CreateWidget<UTLWCardWidget>(GetOwningPlayer(), WidgetClass);
@@ -275,8 +287,10 @@ void UTLWSelectRewardWidget::ShowCards(const FText& InTitle, const TArray<FTLWPi
 
 		if (UHorizontalBoxSlot* CardSlot = CardRow->AddChildToHorizontalBox(Card))
 		{
-			// 卡牌之间留大间距
+			// 不参与拉伸（Auto 宽），卡与卡之间留固定间距
+			CardSlot->SetSize(FSlateChildSize(ESlateSizeRule::Automatic));
 			CardSlot->SetPadding(FMargin(36.0f, 12.0f));
+			CardSlot->SetHorizontalAlignment(HAlign_Center);
 			CardSlot->SetVerticalAlignment(VAlign_Center);
 		}
 
@@ -286,6 +300,8 @@ void UTLWSelectRewardWidget::ShowCards(const FText& InTitle, const TArray<FTLWPi
 		CardEntries.Add(Entry);
 		Card->OnCardClicked.AddDynamic(Entry, &UTLWSelectRewardEntry::HandleClicked);
 	}
+
+	AddSpacer();
 }
 
 void UTLWSelectRewardWidget::HandleBackClicked()

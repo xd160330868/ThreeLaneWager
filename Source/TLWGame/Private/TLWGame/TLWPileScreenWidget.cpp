@@ -65,71 +65,47 @@ void UTLWPileScreenWidget::ShowPile(ETLWPileKind InKind)
 
 void UTLWPileScreenWidget::EnsureGrid()
 {
-	if (PanelColumn == nullptr)
+	// 滚动框只认 WBP 里建好的那个；代码不自建、不改它的锚点/ZOrder/尺寸
+	UScrollBox* Scroll = CardBox != nullptr ? CardBox.Get() : CardScroll.Get();
+	if (Scroll == nullptr || WidgetTree == nullptr)
 	{
 		return;
 	}
 
-	// 滚动区：WBP 里有并且真的挂在容器上才复用；否则运行时建一个（1440×880，标题下方）
-	const bool bScrollUsable = CardScroll != nullptr && CardScroll->GetParent() == PanelColumn;
-	if (!bScrollUsable)
-	{
-		// 兜底滚动区挂到根画布并压到最底层：不能盖住标题 / 关闭 / 确定按钮
-		UCanvasPanel* HostCanvas = Cast<UCanvasPanel>(GetRootWidget());
-		if (HostCanvas == nullptr)
-		{
-			return;
-		}
+	CardScroll = Scroll;
 
-		CardScroll = NewObject<UScrollBox>(HostCanvas);
-		HostCanvas->AddChild(CardScroll);
-		if (UCanvasPanelSlot* ScrollSlot = Cast<UCanvasPanelSlot>(CardScroll->Slot))
-		{
-			// 中间区域：上留 90（标题），下留 110（按钮条）
-			ScrollSlot->SetAnchors(FAnchors(0.05f, 0.0f, 0.95f, 1.0f));
-			ScrollSlot->SetAlignment(FVector2D(0.0f, 0.0f));
-			ScrollSlot->SetOffsets(FMargin(0.0f, 90.0f, 0.0f, -110.0f));
-			ScrollSlot->SetZOrder(0);
-		}
+	// 滚动框自己不一定裁剪子项：不裁的话卡牌会从框底穿出去、一直画到屏幕底
+	Scroll->SetClipping(EWidgetClipping::ClipToBounds);
+
+	// 滚动框自身必须参与命中测试：
+	// 它若不可命中，就只有 Visible 的子控件（卡牌）能收到事件——于是「只有压在卡上才滚得动、缝隙不滚、战斗查看时完全不滚」
+	Scroll->SetVisibility(ESlateVisibility::Visible);
+
+	// 滚轮由滚动框自己消费，不依赖子控件冒泡
+	Scroll->SetConsumeMouseWheel(EConsumeMouseWheel::Always);
+
+	// 网格必须真的落在这个滚动框里；旧的就丢掉重建
+	if (GridSizer == nullptr || GridSizer->GetParent() != Scroll)
+	{
+		Scroll->ClearChildren();
+
+		GridSizer = NewObject<USizeBox>(Scroll);
+		Scroll->AddChild(GridSizer);
+
+		// 内容宽度：CardsPerRow × (卡宽 + 两侧间距)，用最小宽度而不是写死宽度，容器更宽时也不会溢出
+		const float ContentWidth = FMath::Max(1, CardsPerRow) * (CardWidth + 2.0f * CardPadding);
+		GridSizer->SetMinDesiredWidth(ContentWidth);
+
+		CardGrid = NewObject<UGridPanel>(GridSizer);
+		GridSizer->AddChild(CardGrid);
 	}
 
-	CardScroll->SetOrientation(EOrientation::Orient_Vertical);
-	// 选牌模式下点缝隙不该被滚动条抢走鼠标：拖拽滚动作废，只留滚轮/滚动条
-	CardScroll->SetConsumeMouseWheel(EConsumeMouseWheel::WhenScrollingPossible);
-
-	// 若 CardGrid 已经是 ScrollBox 的直接子项（设计师手动搭的），就不用再包 SizeBox
-	if (CardGrid != nullptr && CardGrid->GetParent() == CardScroll)
+	if (CardGrid != nullptr)
 	{
 		const int32 Columns = FMath::Max(1, CardsPerRow);
 		for (int32 ColumnIndex = 0; ColumnIndex < Columns; ++ColumnIndex)
 		{
 			CardGrid->SetColumnFill(ColumnIndex, 1.0f);
-		}
-		return;
-	}
-
-	// 滚动区会把内容压成「所需宽度」，所以用一个 SizeBox 把宽度定死：9 × (140 + 2×10) = 1440
-	if (GridSizer == nullptr || GridSizer->GetParent() != CardScroll)
-	{
-		GridSizer = NewObject<USizeBox>(CardScroll);
-		CardScroll->AddChild(GridSizer);
-		const float ContentWidth = FMath::Max(1, CardsPerRow) * (CardWidth + 2.0f * CardPadding);
-		GridSizer->SetWidthOverride(ContentWidth);
-	}
-
-	// 网格：必须真的在 SizeBox 里
-	const bool bGridUsable = CardGrid != nullptr && CardGrid->GetParent() == GridSizer;
-	if (!bGridUsable)
-	{
-		CardGrid = NewObject<UGridPanel>(GridSizer);
-		GridSizer->AddChild(CardGrid);
-		if (CardGrid != nullptr)
-		{
-			const int32 Columns = FMath::Max(1, CardsPerRow);
-			for (int32 ColumnIndex = 0; ColumnIndex < Columns; ++ColumnIndex)
-			{
-				CardGrid->SetColumnFill(ColumnIndex, 1.0f);
-			}
 		}
 	}
 }

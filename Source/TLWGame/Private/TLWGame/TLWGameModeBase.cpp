@@ -98,33 +98,51 @@ bool ATLWGameModeBase::AutosaveNow()
 	return bSaved;
 }
 
+UTLWUIStackSubsystem* ATLWGameModeBase::GetUIStack() const
+{
+	UGameInstance* GameInstance = GetGameInstance();
+	return GameInstance != nullptr ? GameInstance->GetSubsystem<UTLWUIStackSubsystem>() : nullptr;
+}
+
+TSubclassOf<UTLWUIScreen> ATLWGameModeBase::LoadScreenClass(const TCHAR* Path) const
+{
+	return LoadClass<UTLWUIScreen>(nullptr, Path);
+}
+
 void ATLWGameModeBase::ShowRewardScreen()
 {
-	if (RewardWidget == nullptr)
+	UTLWUIStackSubsystem* Stack = GetUIStack();
+	if (Stack == nullptr)
 	{
-		UClass* RewardClass = LoadClass<UTLWRewardWidget>(nullptr, TEXT("/Game/UI/WBP_Reward.WBP_Reward_C"));
-		if (RewardClass == nullptr)
-		{
-			RewardClass = UTLWRewardWidget::StaticClass();
-		}
-		RewardWidget = CreateWidget<UTLWRewardWidget>(GetWorld(), RewardClass);
-		if (RewardWidget == nullptr)
-		{
-			return;
-		}
-
-		RewardWidget->OnOpenCards.AddDynamic(this, &ATLWGameModeBase::HandleRewardOpenCards);
-		RewardWidget->OnOpenRemove.AddDynamic(this, &ATLWGameModeBase::HandleRewardOpenRemove);
-		RewardWidget->OnContinueRequested.AddDynamic(this, &ATLWGameModeBase::HandleRewardContinue);
-		RewardWidget->AddToViewport(20);
+		return;
 	}
 
-	if (BattleWidget != nullptr)
+	if (ActiveRewardScreen.IsValid())
 	{
-		BattleWidget->SetVisibility(ESlateVisibility::Collapsed);
+		RefreshRewardScreen();
+		return;
 	}
 
-	RewardWidget->SetVisibility(ESlateVisibility::Visible);
+	TSubclassOf<UTLWUIScreen> ScreenClass = LoadScreenClass(TEXT("/Game/UI/WBP_Reward.WBP_Reward_C"));
+	if (ScreenClass == nullptr)
+	{
+		ScreenClass = UTLWRewardWidget::StaticClass();
+	}
+
+	UTLWRewardWidget* Screen = Cast<UTLWRewardWidget>(Stack->PushScreen(ScreenClass, ETLWUILayer::Modal, TEXT("Reward")));
+	if (Screen == nullptr)
+	{
+		return;
+	}
+
+	ActiveRewardScreen = Screen;
+	Screen->OnOpenCards.RemoveDynamic(this, &ATLWGameModeBase::HandleRewardOpenCards);
+	Screen->OnOpenCards.AddDynamic(this, &ATLWGameModeBase::HandleRewardOpenCards);
+	Screen->OnOpenRemove.RemoveDynamic(this, &ATLWGameModeBase::HandleRewardOpenRemove);
+	Screen->OnOpenRemove.AddDynamic(this, &ATLWGameModeBase::HandleRewardOpenRemove);
+	Screen->OnContinueRequested.RemoveDynamic(this, &ATLWGameModeBase::HandleRewardContinue);
+	Screen->OnContinueRequested.AddDynamic(this, &ATLWGameModeBase::HandleRewardContinue);
+
 	RefreshRewardScreen();
 	UE_LOG(LogTemp, Display, TEXT("TLW 奖励：界面显示（加牌 %d 次 / 删牌 %d 次）"),
 		Session.GetAddRewardsRemaining(), Session.GetRemoveRewardsRemaining());
@@ -132,34 +150,22 @@ void ATLWGameModeBase::ShowRewardScreen()
 
 void ATLWGameModeBase::HideRewardScreen()
 {
-	if (RewardWidget != nullptr)
+	if (UTLWUIStackSubsystem* Stack = GetUIStack())
 	{
-		RewardWidget->SetVisibility(ESlateVisibility::Collapsed);
+		if (UTLWRewardWidget* Screen = ActiveRewardScreen.Get())
+		{
+			Stack->PopScreen(Screen);
+		}
 	}
-	if (BattleWidget != nullptr)
-	{
-		BattleWidget->SetVisibility(ESlateVisibility::Visible);
-	}
+	ActiveRewardScreen = nullptr;
 }
 
 void ATLWGameModeBase::RefreshRewardScreen()
 {
-	if (RewardWidget == nullptr)
+	UTLWRewardWidget* Screen = ActiveRewardScreen.Get();
+	if (Screen == nullptr)
 	{
 		return;
-	}
-
-	if (SelectRewardWidget != nullptr)
-	{
-		SelectRewardWidget->SetVisibility(ESlateVisibility::Collapsed);
-	}
-	if (UTLWPileScreenWidget* PileScreen = (BattleWidget != nullptr) ? BattleWidget->GetPileScreen() : nullptr)
-	{
-		if (PileScreen->IsSelecting())
-		{
-			PileScreen->EndSelectMode();
-			PileScreen->SetVisibility(ESlateVisibility::Collapsed);
-		}
 	}
 
 	FTLWRewardView View;
@@ -171,8 +177,7 @@ void ATLWGameModeBase::RefreshRewardScreen()
 		View.OfferUsed.Add(Session.IsAddRewardUsed(OfferIndex));
 	}
 
-	RewardWidget->ShowReward(View);
-	RewardWidget->SetVisibility(ESlateVisibility::Visible);
+	Screen->ShowReward(View);
 }
 
 FTLWPileCardView ATLWGameModeBase::MakeRewardCardView(FName CardId) const
@@ -199,31 +204,31 @@ FTLWPileCardView ATLWGameModeBase::MakeRewardCardView(FName CardId) const
 
 void ATLWGameModeBase::HandleRewardOpenCards(int32 OfferIndex)
 {
-	// 二级：三选一
-	if (RewardWidget != nullptr)
+	UTLWUIStackSubsystem* Stack = GetUIStack();
+	if (Stack == nullptr)
 	{
-		RewardWidget->SetVisibility(ESlateVisibility::Collapsed);
-	}
-
-	if (SelectRewardWidget == nullptr)
-	{
-		UClass* SelectClass = LoadClass<UTLWSelectRewardWidget>(nullptr, TEXT("/Game/UI/WBP_SelectReward.WBP_SelectReward_C"));
-		if (SelectClass == nullptr)
-		{
-			SelectClass = UTLWSelectRewardWidget::StaticClass();
-		}
-		SelectRewardWidget = CreateWidget<UTLWSelectRewardWidget>(GetWorld(), SelectClass);
-		if (SelectRewardWidget == nullptr)
-		{
-			return;
-		}
-
-		SelectRewardWidget->OnCardChosen.AddDynamic(this, &ATLWGameModeBase::HandleSelectRewardChosen);
-		SelectRewardWidget->OnBackRequested.AddDynamic(this, &ATLWGameModeBase::HandleSelectRewardBack);
-		SelectRewardWidget->AddToViewport(21);
+		return;
 	}
 
 	ActiveOfferIndex = OfferIndex;
+
+	TSubclassOf<UTLWUIScreen> ScreenClass = LoadScreenClass(TEXT("/Game/UI/WBP_SelectReward.WBP_SelectReward_C"));
+	if (ScreenClass == nullptr)
+	{
+		ScreenClass = UTLWSelectRewardWidget::StaticClass();
+	}
+
+	UTLWSelectRewardWidget* Screen = Cast<UTLWSelectRewardWidget>(Stack->PushScreen(ScreenClass, ETLWUILayer::Modal, TEXT("SelectReward")));
+	if (Screen == nullptr)
+	{
+		return;
+	}
+
+	ActiveSelectScreen = Screen;
+	Screen->OnCardChosen.RemoveDynamic(this, &ATLWGameModeBase::HandleSelectRewardChosen);
+	Screen->OnCardChosen.AddDynamic(this, &ATLWGameModeBase::HandleSelectRewardChosen);
+	Screen->OnBackRequested.RemoveDynamic(this, &ATLWGameModeBase::HandleSelectRewardBack);
+	Screen->OnBackRequested.AddDynamic(this, &ATLWGameModeBase::HandleSelectRewardBack);
 
 	TArray<FName> OfferIds;
 	Session.GetAddRewardOffer(OfferIndex, OfferIds);
@@ -233,8 +238,7 @@ void ATLWGameModeBase::HandleRewardOpenCards(int32 OfferIndex)
 		Cards.Add(MakeRewardCardView(CardId));
 	}
 
-	SelectRewardWidget->ShowCards(FText::FromString(FString::Printf(TEXT("选择一张新卡牌（第 %d 次奖励）"), OfferIndex + 1)), Cards);
-	SelectRewardWidget->SetVisibility(ESlateVisibility::Visible);
+	Screen->ShowCards(FText::FromString(FString::Printf(TEXT("选择一张新卡牌（第 %d 次奖励）"), OfferIndex + 1)), Cards);
 }
 
 void ATLWGameModeBase::HandleSelectRewardChosen(int32 ChoiceIndex)
@@ -245,29 +249,39 @@ void ATLWGameModeBase::HandleSelectRewardChosen(int32 ChoiceIndex)
 	}
 
 	ActiveOfferIndex = INDEX_NONE;
-	if (SelectRewardWidget != nullptr)
+	if (UTLWUIStackSubsystem* Stack = GetUIStack())
 	{
-		SelectRewardWidget->SetVisibility(ESlateVisibility::Collapsed);
+		if (UTLWSelectRewardWidget* Screen = ActiveSelectScreen.Get())
+		{
+			Stack->PopScreen(Screen);
+		}
 	}
+	ActiveSelectScreen = nullptr;
+
+	// 弹出后下面就是奖励一级界面：直接刷新它，玩家自然回到列表
 	RefreshRewardScreen();
 }
 
 void ATLWGameModeBase::HandleSelectRewardBack()
 {
 	ActiveOfferIndex = INDEX_NONE;
-	if (SelectRewardWidget != nullptr)
+	if (UTLWUIStackSubsystem* Stack = GetUIStack())
 	{
-		SelectRewardWidget->SetVisibility(ESlateVisibility::Collapsed);
+		if (UTLWSelectRewardWidget* Screen = ActiveSelectScreen.Get())
+		{
+			Stack->PopScreen(Screen);
+		}
 	}
+	ActiveSelectScreen = nullptr;
 	RefreshRewardScreen();
 }
 
 void ATLWGameModeBase::HandleRewardOpenRemove()
 {
-	// 二级：删牌 = 复用牌堆界面，进入选牌模式（只选 1 张，接口支持多选）
-	if (RewardWidget != nullptr)
+	UTLWUIStackSubsystem* Stack = GetUIStack();
+	if (Stack == nullptr)
 	{
-		RewardWidget->SetVisibility(ESlateVisibility::Collapsed);
+		return;
 	}
 
 	TArray<FTLWPileCardView> DeckViews;
@@ -279,23 +293,26 @@ void ATLWGameModeBase::HandleRewardOpenRemove()
 		}
 	}
 
-	UTLWPileScreenWidget* PileScreen = (BattleWidget != nullptr) ? BattleWidget->GetPileScreen() : nullptr;
-	if (PileScreen == nullptr)
+	TSubclassOf<UTLWUIScreen> ScreenClass = LoadScreenClass(TEXT("/Game/UI/WBP_PileScreen.WBP_PileScreen_C"));
+	if (ScreenClass == nullptr)
 	{
 		return;
 	}
 
-	// 牌堆界面挂在战斗界面里，所以战斗界面要可见（奖励界面盖在它上面时先收起）
-	if (BattleWidget != nullptr)
+	UTLWPileScreenWidget* Screen = Cast<UTLWPileScreenWidget>(Stack->PushScreen(ScreenClass, ETLWUILayer::Modal, TEXT("PileSelect")));
+	if (Screen == nullptr)
 	{
-		BattleWidget->SetVisibility(ESlateVisibility::Visible);
+		return;
 	}
 
-	PileScreen->BeginSelectMode(1, FText::FromString(TEXT("选择一张要删除的牌")));
-	PileScreen->ShowCards(DeckViews);
-	PileScreen->SetVisibility(ESlateVisibility::Visible);
-	PileScreen->OnSelectionConfirmed.RemoveDynamic(this, &ATLWGameModeBase::HandleDeckSelectionConfirmed);
-	PileScreen->OnSelectionConfirmed.AddDynamic(this, &ATLWGameModeBase::HandleDeckSelectionConfirmed);
+	ActivePileScreen = Screen;
+	Screen->OnSelectionConfirmed.RemoveDynamic(this, &ATLWGameModeBase::HandleDeckSelectionConfirmed);
+	Screen->OnSelectionConfirmed.AddDynamic(this, &ATLWGameModeBase::HandleDeckSelectionConfirmed);
+	Screen->OnClosed.RemoveDynamic(this, &ATLWGameModeBase::HandlePileScreenClosed);
+	Screen->OnClosed.AddDynamic(this, &ATLWGameModeBase::HandlePileScreenClosed);
+
+	Screen->BeginSelectMode(1, FText::FromString(TEXT("选择一张要删除的牌")));
+	Screen->ShowCards(DeckViews);
 }
 
 void ATLWGameModeBase::HandleDeckSelectionConfirmed(const TArray<int32>& SelectedIndices)
@@ -314,11 +331,15 @@ void ATLWGameModeBase::HandleDeckSelectionConfirmed(const TArray<int32>& Selecte
 		AutosaveNow();
 	}
 
-	if (UTLWPileScreenWidget* PileScreen = (BattleWidget != nullptr) ? BattleWidget->GetPileScreen() : nullptr)
+	if (UTLWUIStackSubsystem* Stack = GetUIStack())
 	{
-		PileScreen->EndSelectMode();
-		PileScreen->SetVisibility(ESlateVisibility::Collapsed);
+		if (UTLWPileScreenWidget* Screen = ActivePileScreen.Get())
+		{
+			Screen->EndSelectMode();
+			Stack->PopScreen(Screen);
+		}
 	}
+	ActivePileScreen = nullptr;
 
 	RefreshRewardScreen();
 }
@@ -795,12 +816,8 @@ void ATLWGameModeBase::HandleDiscardClicked()
 
 void ATLWGameModeBase::OpenPileScreen(ETLWPileKind PileKind)
 {
-	if (BattleWidget == nullptr)
-	{
-		return;
-	}
-	UTLWPileScreenWidget* PileScreen = BattleWidget->GetPileScreen();
-	if (PileScreen == nullptr)
+	UTLWUIStackSubsystem* Stack = GetUIStack();
+	if (Stack == nullptr)
 	{
 		return;
 	}
@@ -808,11 +825,32 @@ void ATLWGameModeBase::OpenPileScreen(ETLWPileKind PileKind)
 	TArray<FTLWPileCardView> Cards;
 	CollectPileCards(PileKind, Cards);
 
+	// 重复点按钮不该叠两层
+	if (UTLWPileScreenWidget* Existing = Cast<UTLWPileScreenWidget>(Stack->GetTopWidget(ETLWUILayer::Popup)))
+	{
+		Stack->PopScreen(Existing);
+	}
+
+	TSubclassOf<UTLWUIScreen> ScreenClass = LoadScreenClass(TEXT("/Game/UI/WBP_PileScreen.WBP_PileScreen_C"));
+	if (ScreenClass == nullptr)
+	{
+		return;
+	}
+
+	UTLWPileScreenWidget* Screen = Cast<UTLWPileScreenWidget>(Stack->PushScreen(ScreenClass, ETLWUILayer::Popup, TEXT("PileView")));
+	if (Screen == nullptr)
+	{
+		return;
+	}
+
+	ActivePileScreen = Screen;
+	Screen->OnClosed.RemoveDynamic(this, &ATLWGameModeBase::HandlePileScreenClosed);
+	Screen->OnClosed.AddDynamic(this, &ATLWGameModeBase::HandlePileScreenClosed);
+
 	// 只看牌堆：先退出选牌模式，避免「确定」键残留
-	PileScreen->EndSelectMode();
-	PileScreen->ShowPile(PileKind);
-	PileScreen->ShowCards(Cards);
-	PileScreen->SetVisibility(ESlateVisibility::Visible);
+	Screen->EndSelectMode();
+	Screen->ShowPile(PileKind);
+	Screen->ShowCards(Cards);
 
 	UE_LOG(LogTemp, Display, TEXT("TLW UI：牌堆界面打开 kind=%d 张数=%d"), static_cast<int32>(PileKind), Cards.Num());
 }
@@ -890,25 +928,40 @@ void ATLWGameModeBase::CollectPileCards(ETLWPileKind PileKind, TArray<FTLWPileCa
 
 void ATLWGameModeBase::ShowPauseMenu()
 {
-	if (BattleWidget == nullptr)
+	UTLWUIStackSubsystem* Stack = GetUIStack();
+	if (Stack == nullptr || IsPauseMenuVisible())
 	{
 		return;
 	}
-	if (UTLWPauseMenuWidget* PauseMenu = BattleWidget->GetPauseMenu())
+
+	TSubclassOf<UTLWUIScreen> ScreenClass = LoadScreenClass(TEXT("/Game/UI/WBP_PauseMenu.WBP_PauseMenu_C"));
+	if (ScreenClass == nullptr)
 	{
-		PauseMenu->SetVisibility(ESlateVisibility::Visible);
+		return;
 	}
+
+	UTLWPauseMenuWidget* Screen = Cast<UTLWPauseMenuWidget>(Stack->PushScreen(ScreenClass, ETLWUILayer::Modal, TEXT("Pause")));
+	if (Screen == nullptr)
+	{
+		return;
+	}
+
+	Screen->OnResume.RemoveDynamic(this, &ATLWGameModeBase::HandlePauseResumeClicked);
+	Screen->OnResume.AddDynamic(this, &ATLWGameModeBase::HandlePauseResumeClicked);
+	Screen->OnReloadRequested.RemoveDynamic(this, &ATLWGameModeBase::HandlePauseReloadClicked);
+	Screen->OnReloadRequested.AddDynamic(this, &ATLWGameModeBase::HandlePauseReloadClicked);
+	Screen->OnReturnToMainMenu.RemoveDynamic(this, &ATLWGameModeBase::HandlePauseMainMenuClicked);
+	Screen->OnReturnToMainMenu.AddDynamic(this, &ATLWGameModeBase::HandlePauseMainMenuClicked);
 }
 
 void ATLWGameModeBase::HidePauseMenu()
 {
-	if (BattleWidget == nullptr)
+	if (UTLWUIStackSubsystem* Stack = GetUIStack())
 	{
-		return;
-	}
-	if (UTLWPauseMenuWidget* PauseMenu = BattleWidget->GetPauseMenu())
-	{
-		PauseMenu->SetVisibility(ESlateVisibility::Collapsed);
+		if (UTLWPauseMenuWidget* Screen = Cast<UTLWPauseMenuWidget>(Stack->GetTopWidget(ETLWUILayer::Modal)))
+		{
+			Stack->PopScreen(Screen);
+		}
 	}
 }
 
@@ -958,14 +1011,23 @@ void ATLWGameModeBase::HandlePauseMainMenuClicked()
 
 void ATLWGameModeBase::HandlePileScreenClosed()
 {
-	if (BattleWidget == nullptr)
+	UTLWUIStackSubsystem* Stack = GetUIStack();
+	if (Stack == nullptr)
 	{
 		return;
 	}
-	if (UTLWPileScreenWidget* PileScreen = BattleWidget->GetPileScreen())
+
+	if (UTLWPileScreenWidget* Screen = Cast<UTLWPileScreenWidget>(Stack->GetTopWidget(ETLWUILayer::Modal)))
 	{
-		PileScreen->SetVisibility(ESlateVisibility::Collapsed);
+		Stack->PopScreen(Screen);
 	}
+	else if (UTLWPileScreenWidget* PopupScreen = Cast<UTLWPileScreenWidget>(Stack->GetTopWidget(ETLWUILayer::Popup)))
+	{
+		Stack->PopScreen(PopupScreen);
+	}
+
+	ActivePileScreen = nullptr;
+	RefreshRewardScreen();
 }
 
 void ATLWGameModeBase::HandleHandCardClicked(UTLWCardWidget* Card)

@@ -10,12 +10,15 @@ TSharedRef<SWidget> UTLWUIHostWidget::RebuildWidget()
 	{
 		RootLayer = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("UIRootLayer"));
 		WidgetTree->RootWidget = RootLayer;
+		// 宿主铺满视口：自身与空地都不吃点击，否则会挡住下面（主界面/战斗 HUD）的所有按钮
+		SetVisibility(ESlateVisibility::SelfHitTestInvisible);
 
 		// 五层：Background / Game / HUD / Popup / Modal
 		const int32 LayerCount = 5;
 		for (int32 Index = 0; Index < LayerCount; ++Index)
 		{
 			UCanvasPanel* LayerCanvas = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), *FString::Printf(TEXT("UILayer_%d"), Index));
+			LayerCanvas->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
 			LayerCanvases.Add(LayerCanvas);
 
 			if (UCanvasPanelSlot* LayerSlot = RootLayer->AddChildToCanvas(LayerCanvas))

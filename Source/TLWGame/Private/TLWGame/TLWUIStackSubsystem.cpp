@@ -214,9 +214,25 @@ void UTLWUIStackSubsystem::RefreshLayerInput()
 			continue;
 		}
 
-		// 高于等于最上层的层正常交互；下面的层只显示不吃点击
-		LayerCanvas->SetVisibility(LayerIndex >= TopLayerIndex && TopLayerIndex >= 0
+		// 只有「最上面那一层」正常交互，其余（含空层）都不吃点击
+		LayerCanvas->SetVisibility(LayerIndex == TopLayerIndex && TopLayerIndex >= 0
 			? ESlateVisibility::Visible
 			: ESlateVisibility::SelfHitTestInvisible);
+
+		// 同一层里也只让最上面的那个屏幕吃点击，否则它下面的屏幕（例如奖励列表的「继续」）还能被点
+		const TArray<TObjectPtr<UTLWUIScreen>>& Screens = StackFor(static_cast<ETLWUILayer>(LayerIndex)).Screens;
+		for (int32 ScreenIndex = 0; ScreenIndex < Screens.Num(); ++ScreenIndex)
+		{
+			if (Screens[ScreenIndex] == nullptr)
+			{
+				continue;
+			}
+
+			const bool bIsTopInLayer = (ScreenIndex == Screens.Num() - 1);
+			// 最上面的屏幕正常交互；它下面的只显示不响应（否则「继续」这类按钮会被隔着点）
+			Screens[ScreenIndex]->SetVisibility(bIsTopInLayer
+				? ESlateVisibility::Visible
+				: ESlateVisibility::HitTestInvisible);
+		}
 	}
 }

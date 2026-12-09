@@ -8,6 +8,7 @@
 #include "TLWSaveLoadInGameSubsystem.h"
 #include "TLWGame/TLWMainMenuWidget.h"
 #include "TLWGame/TLWRewardWidget.h"
+#include "TLWGame/TLWUIStackSubsystem.h"
 #include "TLWAbilities/TLWGasCardStats.h"
 #include "TLWContent/TLWSession.h"
 #include "TLWData/TLWCardLibraryDataTable.h"
@@ -215,6 +216,17 @@ private:
 
 	/** 卡 Id → 牌堆界面的卡面数据（奖励界面与删牌界面共用） */
 	FTLWPileCardView MakeRewardCardView(FName CardId) const;
+
+	/** UI 栈（弹层都从这里进出） */
+	UTLWUIStackSubsystem* GetUIStack() const;
+
+	/** 从 /Game/UI 加载屏幕类；失败返回 nullptr */
+	TSubclassOf<UTLWUIScreen> LoadScreenClass(const TCHAR* Path) const;
+
+	/** 栈里当前活跃的弹层（弱引用，弹出后自动失效） */
+	TWeakObjectPtr<UTLWRewardWidget> ActiveRewardScreen;
+	TWeakObjectPtr<UTLWSelectRewardWidget> ActiveSelectScreen;
+	TWeakObjectPtr<UTLWPileScreenWidget> ActivePileScreen;
 	UFUNCTION() void HandlePauseMainMenuClicked();
 
 	/** 最近一次结束回合的过程记录（演出期间持有） */
