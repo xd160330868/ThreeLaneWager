@@ -2,6 +2,7 @@
 
 #include "Engine/DataTable.h"
 #include "TLWContent/TLWRunState.h"
+#include "TLWData/TLWAssetFinder.h"
 #include "TLWData/TLWStarterDeckData.h"
 #include "TLWCore/TLWCardInstance.h"
 #include "TLWCore/TLWCombatState.h"
@@ -28,8 +29,9 @@
 
 namespace
 {
-	const TCHAR* CardsPath = TEXT("/Game/Data/DT_Cards.DT_Cards");
-	const TCHAR* OpponentsPath = TEXT("/Game/Data/DT_Opponents.DT_Opponents");
+	// 数据表按资产名查找（不写死目录：资产在编辑器里被挪动也不会失效）
+	const TCHAR* CardsAssetName = TEXT("DT_Cards");
+	const TCHAR* OpponentsAssetName = TEXT("DT_Opponents");
 	
 	FText CardLine(const TLW::FCardInstance& Card)
 	{
@@ -821,8 +823,8 @@ bool ATLWGameModeBase::ApplySavePayload(const FTLWSavePayload& InPayload)
 
 bool ATLWGameModeBase::EnsureLibraryLoaded()
 {
-	UDataTable* Cards = LoadObject<UDataTable>(nullptr, CardsPath);
-	UDataTable* Opponents = LoadObject<UDataTable>(nullptr, OpponentsPath);
+	UDataTable* Cards = TLW::FindAssetByNameAs<UDataTable>(FName(CardsAssetName));
+	UDataTable* Opponents = TLW::FindAssetByNameAs<UDataTable>(FName(OpponentsAssetName));
 
 	if (Cards == nullptr || Opponents == nullptr)
 	{
@@ -1668,7 +1670,7 @@ bool ATLWGameModeBase::StartNewRun(int32 Seed)
 	TArray<FName> Deck = StarterDeckOverride;
 	if (Deck.Num() == 0)
 	{
-		if (const UTLWStarterDeckData* DeckAsset = LoadObject<UTLWStarterDeckData>(nullptr, TEXT("/Game/Data/DA_StarterDeck.DA_StarterDeck")))
+		if (const UTLWStarterDeckData* DeckAsset = TLW::FindAssetByNameAs<UTLWStarterDeckData>(TEXT("DA_StarterDeck")))
 		{
 			Deck = DeckAsset->CardIds;
 		}

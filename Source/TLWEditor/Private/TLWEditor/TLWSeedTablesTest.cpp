@@ -6,6 +6,8 @@
 #include "Engine/DataTable.h"
 #include "GameplayTagContainer.h"
 #include "HAL/FileManager.h"
+#include "TLWData/TLWAssetFinder.h"
+#include "TLWData/TLWOpponentDeckData.h"
 #include "TLWData/TLWStarterDeckData.h"
 #include "TLWCore/TLWRulesConstants.h"
 #include "TLWData/TLWCardTableRow.h"
@@ -171,11 +173,11 @@ namespace
 
 bool FTLWEditorSeedTables::RunTest(const FString& Parameters)
 {
-	const TCHAR* CardPackageName = TEXT("/Game/Data/DT_Cards");
-	const TCHAR* OpponentPackageName = TEXT("/Game/Data/DT_Opponents");
+	const TCHAR* CardPackageName = TEXT("/Game/Data/DataTable/DT_Cards");
+	const TCHAR* OpponentPackageName = TEXT("/Game/Data/DataTable/DT_Opponents");
 	
 	// —— 卡表（追加模式：已有的行一律不动，缺的补上）——
-	UDataTable* CardTable = LoadObject<UDataTable>(nullptr, TEXT("/Game/Data/DT_Cards.DT_Cards"));
+	UDataTable* CardTable = TLW::FindAssetByNameAs<UDataTable>(TEXT("DT_Cards"));
 	if (CardTable == nullptr)
 	{
 		UPackage* NewPackage = CreatePackage(CardPackageName);
@@ -404,8 +406,8 @@ bool FTLWEditorSeedTables::RunTest(const FString& Parameters)
 
 	// —— 初始牌组数据资产：/Game/Data/DA_StarterDeck（GameMode 默认读它）——
 	{
-		const TCHAR* DeckPackageName = TEXT("/Game/Data/DA_StarterDeck");
-		UTLWStarterDeckData* DeckAsset = LoadObject<UTLWStarterDeckData>(nullptr, TEXT("/Game/Data/DA_StarterDeck.DA_StarterDeck"));
+		const TCHAR* DeckPackageName = TEXT("/Game/Data/DataAssets/DA_StarterDeck");
+		UTLWStarterDeckData* DeckAsset = TLW::FindAssetByNameAs<UTLWStarterDeckData>(TEXT("DA_StarterDeck"));
 		if (DeckAsset == nullptr)
 		{
 			UPackage* NewDeckPackage = CreatePackage(DeckPackageName);
@@ -476,7 +478,7 @@ bool FTLWEditorSeedTables::RunTest(const FString& Parameters)
 	TestTrue(TEXT("卡表存盘成功"), SaveTable(CardPackage, CardTable, CardPackageName));
 
 	// —— 人格表（追加模式：不动已有行，避免覆盖 RewardKinds）——
-	UDataTable* OpponentTable = LoadObject<UDataTable>(nullptr, TEXT("/Game/Data/DT_Opponents.DT_Opponents"));
+	UDataTable* OpponentTable = TLW::FindAssetByNameAs<UDataTable>(TEXT("DT_Opponents"));
 	if (OpponentTable == nullptr)
 	{
 		UPackage* NewOpponentPackage = CreatePackage(OpponentPackageName);
@@ -557,6 +559,47 @@ bool FTLWEditorSeedTables::RunTest(const FString& Parameters)
 
 	// 奖励池不再单独建表：DT_Cards 里勾了 bInReward 的卡就是奖励池
 
+	// —— 三个对手的牌组资产（表里的 DeckAssetName 指向这里，改牌组不用碰表）——
+	{
+		struct FOpponentDeckSeed { const TCHAR* ProfileId; const TCHAR* AssetName; TArray<TPair<const TCHAR*, int32>> Cards; };
+		TArray<FOpponentDeckSeed> DeckSeeds;
+		DeckSeeds.Add({ TEXT("Accountant"), TEXT("DA_Deck_Accountant"), { { TEXT("LedgerApprentice"), 4 }, { TEXT("LedgerThug"), 5 }, { TEXT("Collector"), 3 } } });
+		DeckSeeds.Add({ TEXT("Butcher"),    TEXT("DA_Deck_Butcher"),    { { TEXT("Cleaver"), 5 }, { TEXT("Bull"), 4 }, { TEXT("Hook"), 3 } } });
+		DeckSeeds.Add({ TEXT("Dealer"),     TEXT("DA_Deck_Dealer"),     { { TEXT("IronLedger"), 5 }, { TEXT("Tapper"), 4 }, { TEXT("Chip"), 3 } } });
+
+		for (const FOpponentDeckSeed& Seed : DeckSeeds)
+		{
+			UTLWOpponentDeckData* Deck = TLW::FindAssetByNameAs<UTLWOpponentDeckData>(FName(Seed.AssetName));
+			if (Deck == nullptr)
+			{
+				const FString PackagePath = FString::Printf(TEXT("/Game/Data/Opponents/%s"), Seed.AssetName);
+				UPackage* NewPackage = CreatePackage(*PackagePath);
+				Deck = NewObject<UTLWOpponentDeckData>(NewPackage, FName(Seed.AssetName), RF_Public | RF_Standalone);
+			}
+			Deck->CardIds.Reset();
+			for (const TPair<const TCHAR*, int32>& Entry : Seed.Cards)
+			{
+				for (int32 Copy = 0; Copy < Entry.Value; ++Copy)
+				{
+					Deck->CardIds.Add(FName(Entry.Key));
+				}
+			}
+
+			UPackage* DeckPackage = Deck->GetOutermost();
+			DeckPackage->MarkPackageDirty();
+			FSavePackageArgs DeckSaveArgs;
+			DeckSaveArgs.TopLevelFlags = RF_Public | RF_Standalone;
+			DeckSaveArgs.SaveFlags = SAVE_NoError;
+			const FString DeckFileName = FPackageName::LongPackageNameToFilename(DeckPackage->GetName(), FPackageName::GetAssetPackageExtension());
+			TestTrue(*FString::Printf(TEXT("%s 存盘成功"), Seed.AssetName), UPackage::SavePackage(DeckPackage, Deck, *DeckFileName, DeckSaveArgs));
+
+			if (FTLWOpponentTableRow* Row = OpponentTable->FindRow<FTLWOpponentTableRow>(FName(Seed.ProfileId), TEXT("seed(deck)"), false))
+			{
+				Row->DeckAssetName = FName(Seed.AssetName);
+			}
+			AddInfo(FString::Printf(TEXT("对手牌组资产 %s：%d 张"), Seed.AssetName, Deck->CardIds.Num()));
+		}
+	}
 	TestTrue(TEXT("DT_Cards 已落盘"), IFileManager::Get().FileExists(*PackageFile(CardPackageName)));
 	TestTrue(TEXT("DT_Opponents 已落盘"), IFileManager::Get().FileExists(*PackageFile(OpponentPackageName)));
 

@@ -4,6 +4,7 @@
 #include "Engine/DataTable.h"
 #include "UObject/SavePackage.h"
 
+#include "TLWData/TLWAssetFinder.h"
 #include "TLWData/TLWOpponentTableRow.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -16,8 +17,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FTLWSeedOpponentRewards, "ThreeLaneWager.Editor
 
 bool FTLWSeedOpponentRewards::RunTest(const FString& Parameters)
 {
-	const TCHAR* PackageName = TEXT("/Game/Data/DT_Opponents");
-	UDataTable* Table = LoadObject<UDataTable>(nullptr, TEXT("/Game/Data/DT_Opponents.DT_Opponents"));
+	const TCHAR* PackageName = TEXT("/Game/Data/DataTable/DT_Opponents");
+	UDataTable* Table = TLW::FindAssetByNameAs<UDataTable>(TEXT("DT_Opponents"));
 	if (!TestNotNull(TEXT("DT_Opponents 存在"), Table))
 	{
 		return false;
@@ -70,7 +71,7 @@ bool FTLWSeedOpponentRewards::RunTest(const FString& Parameters)
 	}
 
 	// 存盘后重新加载，确认真的写进去了
-	UDataTable* Reloaded = LoadObject<UDataTable>(nullptr, TEXT("/Game/Data/DT_Opponents.DT_Opponents"));
+	UDataTable* Reloaded = TLW::FindAssetByNameAs<UDataTable>(TEXT("DT_Opponents"));
 	if (TestNotNull(TEXT("重新加载成功"), Reloaded))
 	{
 		for (const FName& RowName : Reloaded->GetRowNames())

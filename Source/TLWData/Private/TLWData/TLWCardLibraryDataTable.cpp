@@ -3,7 +3,9 @@
 #include "TLWCore/TLWRulesConstants.h"
 
 #include "Engine/DataTable.h"
+#include "TLWData/TLWAssetFinder.h"
 #include "TLWData/TLWCardTableRow.h"
+#include "TLWData/TLWOpponentDeckData.h"
 #include "TLWData/TLWOpponentTableRow.h"
 
 namespace TLW
@@ -61,6 +63,20 @@ namespace TLW
 				if (Profile.Id.IsNone())
 				{
 					Profile.Id = RowName;
+				}
+
+				// 牌组优先取数据资产（可以在编辑器里随便改，不碰表）
+				if (!Row->DeckAssetName.IsNone())
+				{
+					if (const UTLWOpponentDeckData* DeckAsset = FindAssetByNameAs<UTLWOpponentDeckData>(Row->DeckAssetName))
+					{
+						Profile.DeckCardIds = DeckAsset->CardIds;
+					}
+					else
+					{
+						UE_LOG(LogTemp, Warning, TEXT("TLW 数据：对手 %s 的牌组资产 %s 找不到，退回表里的 DeckCardIds"),
+							*Profile.Id.ToString(), *Row->DeckAssetName.ToString());
+					}
 				}
 
 				const int32 MatchOrder = Row->MatchOrder;

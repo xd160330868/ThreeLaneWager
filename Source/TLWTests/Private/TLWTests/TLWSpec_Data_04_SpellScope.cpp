@@ -4,6 +4,7 @@
 #include "Engine/DataTable.h"
 #include "TLWCore/TLWCardInstance.h"
 #include "TLWCore/TLWCombatState.h"
+#include "TLWData/TLWAssetFinder.h"
 #include "TLWData/TLWCardTableRow.h"
 #include "TLWRules/TLWTurnEngine.h"
 #include "TLWTestFixtures.h"
@@ -15,7 +16,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FTLWSpec_Data04_SpellScope, "ThreeLaneWager.Dat
 
 bool FTLWSpec_Data04_SpellScope::RunTest(const FString& Parameters)
 {
-	UDataTable* Cards = LoadObject<UDataTable>(nullptr, TEXT("/Game/Data/DT_Cards.DT_Cards"));
+	UDataTable* Cards = TLW::FindAssetByNameAs<UDataTable>(TEXT("DT_Cards"));
 	if (!TestNotNull(TEXT("DT_Cards 存在"), Cards))
 	{
 		return false;

@@ -36,6 +36,10 @@ struct TLWDATA_API FTLWOpponentTableRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Opponent")
 	TArray<FName> DeckCardIds;
 
+	/** 牌组数据资产名（例如 DA_Deck_Butcher）：填了就用资产里的牌组覆盖 DeckCardIds */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Opponent")
+	FName DeckAssetName;
+
 	/** 战后奖励组成：AddCard / RemoveCard，写几个就给几个按钮；留空 = 默认 两张卡 + 一次删牌 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Opponent")
 	TArray<FName> RewardKinds;

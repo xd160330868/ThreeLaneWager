@@ -3,6 +3,7 @@
 #include "Engine/DataTable.h"
 
 #include "TLWData/TLWCardLibraryDataTable.h"
+#include "TLWData/TLWAssetFinder.h"
 #include "TLWData/TLWStarterDeckData.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -17,8 +18,8 @@ bool FTLWSpec_Data_Assets::RunTest(const FString& Parameters)
 {
 	using namespace TLW;
 
-	UDataTable* Cards = LoadObject<UDataTable>(nullptr, TEXT("/Game/Data/DT_Cards.DT_Cards"));
-	UDataTable* Opponents = LoadObject<UDataTable>(nullptr, TEXT("/Game/Data/DT_Opponents.DT_Opponents"));
+	UDataTable* Cards = TLW::FindAssetByNameAs<UDataTable>(TEXT("DT_Cards"));
+	UDataTable* Opponents = TLW::FindAssetByNameAs<UDataTable>(TEXT("DT_Opponents"));
 	if (!TestNotNull(TEXT("DT_Cards 存在"), Cards) || !TestNotNull(TEXT("DT_Opponents 存在"), Opponents))
 	{
 		return false;
@@ -117,7 +118,7 @@ bool FTLWSpec_Data_Assets::RunTest(const FString& Parameters)
 
 	TArray<FName> StarterCards;
 	// 开局牌组来自 DA_StarterDeck（卡表不再提供），这里直接读资产验证
-	const UTLWStarterDeckData* DeckAsset = LoadObject<UTLWStarterDeckData>(nullptr, TEXT("/Game/Data/DA_StarterDeck.DA_StarterDeck"));
+	const UTLWStarterDeckData* DeckAsset = TLW::FindAssetByNameAs<UTLWStarterDeckData>(TEXT("DA_StarterDeck"));
 	if (TestNotNull(TEXT("DA_StarterDeck 存在"), DeckAsset))
 	{
 		TestEqual(TEXT("初始牌组 10 张"), DeckAsset->CardIds.Num(), TLW::Rules::StarterDeckSize);
