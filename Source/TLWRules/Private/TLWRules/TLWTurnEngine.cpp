@@ -78,6 +78,15 @@ namespace TLW
 			return AttackResult;
 		}
 
+		// 「回合结束」类效果必须在攻击阶段之前结算：
+		// 例如指挥家的「己方所有随从获得冲锋」，就是让本回合本来动不了的随从当回合能打
+		TriggerTurnEndEffects(Side);
+		if (FMatchOutcome::ApplyIfDecided(State))
+		{
+			AttackResult.Result = State.GetResult();
+			return AttackResult;
+		}
+
 		State.SetPhase(EMatchPhase::AttackPhase);
 		AttackResult = PerformAttackPhase(Side);
 
@@ -89,14 +98,6 @@ namespace TLW
 
 		State.SetPhase(EMatchPhase::Cleanup);
 		CleanupPhase();
-
-		// 回合结束类效果（第 4 节第 6 步）：在清理之后、交给对方之前结算
-		TriggerTurnEndEffects(Side);
-		if (FMatchOutcome::ApplyIfDecided(State))
-		{
-			AttackResult.Result = State.GetResult();
-			return AttackResult;
-		}
 
 		// 人格的「回合结束」规则在清理之后触发（第 4 节第 6 步、第 6.2 节）
 		if (Side == EFaction::Opponent && RuleHook != nullptr)

@@ -69,10 +69,19 @@ bool FTLWSpec_20_ComplexCardEffects::RunTest(const FString& Parameters)
 		{
 			Ally->bSummoningSick = true;
 
+			// 中路放一个对位敌人：如果这次结束回合时盟友真的获得冲锋，它就应该当场打出去
+			Test::PlaceCard(State, EFaction::Opponent, ELane::Middle, Test::MakeCard(TEXT("Target"), 1, 1, 5));
+			FCardInstance* Enemy = State.GetBoard().GetCard(EFaction::Opponent, ELane::Middle);
+			const int32 EnemyHealthBefore = (Enemy != nullptr) ? Enemy->GetHealth() : 0;
+
 			FTurnEngine Engine(State, nullptr);
 			Engine.EndTurn(EFaction::Player);
 
 			TestFalse(TEXT("回合结束效果：己方随从获得冲锋（可攻击）"), Ally->bSummoningSick);
+			if (Enemy != nullptr)
+			{
+				TestTrue(TEXT("获得冲锋的随从当回合就打出去了"), Enemy->GetHealth() < EnemyHealthBefore);
+			}
 		}
 	}
 
