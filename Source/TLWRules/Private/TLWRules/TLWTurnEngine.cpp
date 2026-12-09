@@ -51,6 +51,10 @@ namespace TLW
 		{
 			Played.Lane = Request.Lane;
 			State.GetBoard().Place(Side, Request.Lane, Played);
+
+			// 随从的「入场立即生效」效果（例如指挥家：入场推秤 -2）
+			// 以前只有法术走这一步，随从的入场效果被整个跳过
+			FEffectResolver::ResolveCardEffect(State, Side, Played.Definition, Request.Lane);
 		}
 		else
 		{

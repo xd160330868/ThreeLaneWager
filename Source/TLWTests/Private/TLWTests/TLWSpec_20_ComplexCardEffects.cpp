@@ -76,6 +76,41 @@ bool FTLWSpec_20_ComplexCardEffects::RunTest(const FString& Parameters)
 		}
 	}
 
+	// —— 3. 走真实出牌流程：随从的入场效果也要生效（以前只给法术结算） ——
+	{
+		FCombatState State;
+		State.InitializeMatch(0, TArray<FCardDefinition>(), Rules::PlayerMaxEnergy, TArray<FCardDefinition>(), 3, 4242);
+		State.SetPhase(EMatchPhase::MainPhase);
+		State.SetSideToAct(EFaction::Player);
+
+		FCardDefinition Conductor;
+		Conductor.Id = TEXT("Conductor");
+		Conductor.Type = ECardType::Minion;
+		Conductor.Cost = 0;
+		Conductor.Attack = 3;
+		Conductor.Health = 4;
+
+		FCardEffect PushBack;
+		PushBack.Kind = EEffectKind::PushScale;
+		PushBack.Magnitude = -2;
+		PushBack.TargetKind = ETargetKind::None;
+		PushBack.Trigger = ETriggerKind::None;
+		Conductor.Effects.Add(PushBack);
+
+		FCardInstance Card;
+		Card.ResetForPlay(Conductor, EFaction::Player, 1);
+		State.GetFaction(EFaction::Player).Hand.AddCard(Card);
+
+		FTurnEngine Engine(State, nullptr);
+		FPlayRequest Request;
+		Request.HandIndex = 0;
+		Request.Lane = ELane::Middle;
+
+		TestTrue(TEXT("随从能打出"), Engine.TryPlayCard(EFaction::Player, Request) == EPlayRejection::None);
+		TestTrue(TEXT("随从落在中路"), State.GetBoard().GetCard(EFaction::Player, ELane::Middle) != nullptr);
+		TestEqual(TEXT("入场推秤 -2 真的生效"), State.GetScale().GetValue(), -2);
+	}
+
 	return true;
 }
 
